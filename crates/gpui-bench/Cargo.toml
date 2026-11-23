@@ -13,6 +13,7 @@ description = "Protótipo GPUI do Anotadinho, só pra comparar desempenho com o 
 gpui = "0.2.2"
 anotadinho-core = { path = "../core" }
 anotadinho-vault = { path = "../vault" }
+anyhow = "1.0"
 
 [patch.crates-io]
 xattr = { path = "vendor/xattr" }
