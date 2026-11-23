@@ -112,7 +112,9 @@ tela em branco).
 O harness depende de `node` e do app de dev na porta 9223.
 
 ```powershell
-.\scripts\dev.ps1   # não existe: o dev.sh é bash. Use: cd src-tauri; cargo tauri dev
+# o dev.sh é bash e não há equivalente em PowerShell; suba o app de dev assim:
+cd src-tauri; cargo tauri dev        # num terminal, deixe aberto
+# em outro terminal, na raiz do repositório:
 node scripts\uitest\run.mjs
 ```
 
