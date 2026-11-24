@@ -858,6 +858,24 @@ pub fn executavel_para_spawn(binario: &str) -> String {
         .unwrap_or_else(|| binario.to_string())
 }
 
+/// Nome do script do agente de mentira (em `scripts/uitest/`) pro sistema.
+///
+/// O Windows não executa shebang (`os error 193`), então o `.sh` não roda
+/// lá e precisa do par `.cmd`. O sistema entra por PARÂMETRO, não por
+/// `cfg!`: assim o teste exercita o ramo do Windows em qualquer máquina.
+/// Só os testes usam isto.
+#[doc(hidden)]
+pub fn script_do_agente_falso(windows: bool) -> &'static str {
+    if windows { "agente-falso.cmd" } else { "agente-falso.sh" }
+}
+
+/// Caminho completo do agente de mentira pra ESTE sistema, a partir da
+/// pasta de um crate (`CARGO_MANIFEST_DIR`). Só os testes usam.
+#[doc(hidden)]
+pub fn agente_falso_em(manifest_dir: &str) -> String {
+    format!("{manifest_dir}/../../scripts/uitest/{}", script_do_agente_falso(cfg!(windows)))
+}
+
 /// As marcas em volta do `PATH` que o shell de login imprime (ciclo 528).
 pub const MARCA_DO_PATH: (&str, &str) = ("__ANOTADINHO_PATH__", "__FIM_DO_PATH__");
 
@@ -2014,6 +2032,35 @@ where
         atual = dir.parent();
     }
     vault.to_string()
+}
+
+#[cfg(test)]
+mod testes_agente_falso {
+    use super::*;
+
+    /// Windows pega o `.cmd`, o resto pega o `.sh` — e os DOIS existem,
+    /// senão o ramo que não é o da máquina de quem roda apodrece calado.
+    #[test]
+    fn o_script_do_agente_falso_segue_o_sistema() {
+        assert_eq!(script_do_agente_falso(true), "agente-falso.cmd");
+        assert_eq!(script_do_agente_falso(false), "agente-falso.sh");
+        for windows in [true, false] {
+            let caminho = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../scripts/uitest")
+                .join(script_do_agente_falso(windows));
+            assert!(caminho.is_file(), "{} não existe", caminho.display());
+        }
+        // O `.cmd` só delega: a lógica mora no `.ps1`, que precisa existir.
+        assert!(std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../scripts/uitest/agente-falso.ps1")
+            .is_file());
+    }
+
+    #[test]
+    fn o_caminho_do_agente_falso_termina_no_script_do_sistema() {
+        let c = agente_falso_em("/x/crates/tui");
+        assert!(c.ends_with(script_do_agente_falso(cfg!(windows))), "{c}");
+    }
 }
 
 #[cfg(test)]
