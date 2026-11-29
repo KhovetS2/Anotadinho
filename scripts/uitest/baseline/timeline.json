@@ -2,7 +2,7 @@
   "badge--info.timeline__bar-item": {
     "estilos": {
       "background-color": "color(srgb 0 0.709804 1 / 0.15)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(0, 181, 255)",
       "border-top-width": "0px",
       "color": "rgb(0, 181, 255)",
@@ -46,7 +46,7 @@
   "timeline": {
     "estilos": {
       "background-color": "rgb(50, 52, 63)",
-      "border-radius": "8px",
+      "border-radius": "12px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(228, 232, 245)",
@@ -68,7 +68,7 @@
   "timeline__add": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(152, 158, 183)",
@@ -134,7 +134,7 @@
   "timeline__btn": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(152, 158, 183)",
       "border-top-width": "0px",
       "color": "rgb(152, 158, 183)",
@@ -156,7 +156,7 @@
   "timeline__btn.timeline__btn--text": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(152, 158, 183)",
       "border-top-width": "0px",
       "color": "rgb(152, 158, 183)",
@@ -332,7 +332,7 @@
   "timeline__scales": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(228, 232, 245)",

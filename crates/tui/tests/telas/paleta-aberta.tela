@@ -72,18 +72,18 @@ addddddddddddddddddddddddddddddabddddddddddddddddddddddddddddddddddddddddddddddd
 addddddddddddddddddddddddddddddabddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
 addddddddddddddddddddddddddddddabddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-a = fg #89b4fa bg #1e1e2e
-b = fg #45475a bg #1e1e2e
-c = fg #1e1e2e bg #89b4fa negrito
-d = fg - bg #1e1e2e
-e = fg #cdd6f4 bg #1e1e2e
-f = fg #413c49 bg #1e1e2e
-g = fg #45475a bg #313244
-h = fg #fab387 bg #413c49
-i = fg - bg #413c49
-j = fg #cdd6f4 bg #313244
-k = fg #1e1e2e bg #cdd6f4
-l = fg #a6adc8 bg #313244
-m = fg #a6adc8 bg #413c49
-n = fg #89b4fa bg #45475a
-o = fg #cdd6f4 bg #45475a
+a = fg #8689f4 bg #0b0d11
+b = fg #2a303b bg #0b0d11
+c = fg #0b0d11 bg #8689f4 negrito
+d = fg - bg #0b0d11
+e = fg #eaecf2 bg #0b0d11
+f = fg #2e2e2d bg #0b0d11
+g = fg #2a303b bg #1e2229
+h = fg #e0b25c bg #2e2e2d
+i = fg - bg #2e2e2d
+j = fg #eaecf2 bg #1e2229
+k = fg #0b0d11 bg #eaecf2
+l = fg #a9aeba bg #1e2229
+m = fg #a9aeba bg #2e2e2d
+n = fg #8689f4 bg #252a33
+o = fg #eaecf2 bg #252a33

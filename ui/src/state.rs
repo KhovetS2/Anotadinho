@@ -683,6 +683,29 @@ pub fn remover_adaptador(nome: &str) {
 
 const KEY_APARENCIA: &str = "anotadinho.aparencia";
 
+/// Os temas do redesign (ciclo 530).
+pub const TEMA_PADRAO: &str = "anotadinho";
+pub const TEMA_PADRAO_CLARO: &str = "anotadinho-claro";
+
+/// O tema escolhido é um dos claros?
+pub fn tema_e_claro(tema: &str) -> bool {
+    matches!(tema, "claro" | "papel" | TEMA_PADRAO_CLARO)
+}
+
+/// O tema que vale na tela, dado o escolhido e o alternador sol/lua.
+///
+/// O par do redesign vai e volta nos dois sentidos: sem o caminho de
+/// volta, quem escolhesse o claro na Aparência apertaria a lua e
+/// continuaria no claro, com o ícone dizendo o contrário.
+pub fn tema_na_tela(escolhido: &str, claro: bool) -> &str {
+    match (escolhido, claro) {
+        (TEMA_PADRAO, true) => TEMA_PADRAO_CLARO,
+        (TEMA_PADRAO_CLARO, false) => TEMA_PADRAO,
+        (t, true) if !tema_e_claro(t) => "claro",
+        (t, _) => t,
+    }
+}
+
 /// As três escolhas de aparência, juntas num registro só.
 ///
 /// Preferência do APP, não conteúdo (RNF2 da spec): mora no
@@ -717,7 +740,7 @@ fn teto_padrao() -> usize {
 impl Default for Aparencia {
     fn default() -> Self {
         Self {
-            tema: "mocha".into(),
+            tema: TEMA_PADRAO.into(),
             destaque: String::new(),
             botoes: "arredondado".into(),
             teto_de_contexto: teto_padrao(),
@@ -743,7 +766,17 @@ pub struct TemaOferecido {
 /// ilegível porque não existe uma na lista. Tema escrito pelo usuário é
 /// fora de escopo justamente por isso: aí a garantia acabaria.
 pub const TEMAS: &[TemaOferecido] = &[
-    // O padrão (ciclo 387).
+    // O padrão (ciclo 530).
+    TemaOferecido {
+        id: TEMA_PADRAO,
+        nome: "Anotadinho",
+        amostra: ["#101317", "#EAECF2", "#8689F4"],
+    },
+    TemaOferecido {
+        id: TEMA_PADRAO_CLARO,
+        nome: "Anotadinho claro",
+        amostra: ["#F5F5F3", "#1B1D22", "#5B5CDA"],
+    },
     TemaOferecido {
         id: "mocha",
         nome: "Catppuccin Mocha",
@@ -796,9 +829,9 @@ pub fn load_aparencia() -> Aparencia {
     let antigo: Option<String> = gloo_storage::LocalStorage::get("anotadinho.theme").ok();
     Aparencia {
         tema: if antigo.as_deref() == Some("light") {
-            "claro".into()
+            TEMA_PADRAO_CLARO.into()
         } else {
-            "mocha".into()
+            TEMA_PADRAO.into()
         },
         ..Default::default()
     }

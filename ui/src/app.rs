@@ -457,7 +457,7 @@ pub fn app() -> Html {
             // Mantém o alternador claro/escuro do cabeçalho coerente com
             // o tema escolhido: sem isso o ícone de sol/lua passaria a
             // mentir assim que alguém escolhesse "Papel".
-            theme_light.set(matches!(nova.tema.as_str(), "claro" | "papel"));
+            theme_light.set(state::tema_e_claro(&nova.tema));
             aparencia.set(nova);
         })
     };
@@ -472,9 +472,9 @@ pub fn app() -> Html {
                 // snapshot visual distingue um tema do outro. A classe
                 // continua acompanhando o alternador claro/escuro, que
                 // ainda é o caminho mais rápido pra quem só quer isso.
-                // O alternador claro/escuro do cabeçalho vale por cima de
-                // um tema escuro com bloco próprio (o Mocha, ciclo 387).
-                let tema = if *light && !matches!(ap.tema.as_str(), "claro" | "papel") { "claro" } else { ap.tema.as_str() };
+                // O alternador claro/escuro do cabeçalho vale por cima do
+                // tema escolhido (ciclos 387 e 530).
+                let tema = state::tema_na_tela(&ap.tema, *light);
                 let _ = html.set_attribute("data-theme", tema);
                 let _ = html.set_attribute("data-botoes", &ap.botoes);
                 if *light { html.class_list().add_1("theme-light").ok(); }

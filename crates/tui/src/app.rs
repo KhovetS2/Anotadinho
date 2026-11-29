@@ -275,7 +275,7 @@ impl Estado {
             altura: 20,
             foco: Foco::Paginas,
             sair: false,
-            tema: Tema::novo("mocha"),
+            tema: Tema::novo("anotadinho"),
             hoje: None,
             ancoras: std::collections::HashMap::new(),
             visoes: std::collections::HashMap::new(),
@@ -7862,7 +7862,7 @@ mod testes {
         digitar(&mut e, "alternar tema");
         tecla(&mut e, "Enter");
         assert!(e.modal.is_none());
-        assert_eq!(e.preferencias.tema, "escuro", "depois do Mocha vem o escuro");
+        assert_eq!(e.preferencias.tema, "anotadinho-claro", "depois do padrão vem o claro dele");
         assert_eq!(e.pedidos, vec![Pedido::GravarPreferencias]);
         e.pedidos.clear();
         // Página pelo nome.

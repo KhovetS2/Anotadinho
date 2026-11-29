@@ -366,8 +366,8 @@ fn botoes_padrao() -> String {
 }
 
 fn tema_padrao() -> String {
-    // Catppuccin Mocha (ciclo 387), como na janela.
-    "mocha".into()
+    // O tema do redesign (ciclo 530), como na janela.
+    "anotadinho".into()
 }
 fn verdadeiro() -> bool {
     true

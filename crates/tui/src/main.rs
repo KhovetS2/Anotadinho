@@ -35,7 +35,8 @@ struct Cli {
     #[arg(long)]
     criar: bool,
 
-    /// Tema: mocha (o padrão), escuro, papel, contraste ou claro.
+    /// Tema: anotadinho (o padrão), anotadinho-claro, mocha, escuro, papel,
+    /// contraste ou claro.
     ///
     /// São os mesmos quatro da janela, e as cores saem do mesmo
     /// `main.css` (ciclo 288).
@@ -2220,7 +2221,7 @@ fn main() -> Result<(), String> {
         preferencias.tema = tema.clone();
     }
     if !anotadinho_tui::tema::TEMAS.contains(&preferencias.tema.as_str()) {
-        preferencias.tema = "mocha".into();
+        preferencias.tema = "anotadinho".into();
     }
     let mut vault_da_sessao = vault;
     let mut estado = montar_estado(&vault_da_sessao, vazio, preferencias)?;

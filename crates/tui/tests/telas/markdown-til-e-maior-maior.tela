@@ -40,16 +40,16 @@ addddddddddddddddddddddddddddddabddddddddddddddddddddddddddddddddddddddddddddddd
 addddddddddddddddddddddddddddddabddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
 addddddddddddddddddddddddddddddabddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabjjjjjjjjjjjjjjjjbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-a = fg #45475a bg #1e1e2e
-b = fg #89b4fa bg #1e1e2e
-c = fg - bg #1e1e2e negrito apagado
-d = fg - bg #1e1e2e
-e = fg #a6adc8 bg #1e1e2e
-f = fg #cba6f7 bg #1e1e2e negrito sublinhado
-g = fg #cdd6f4 bg #1e1e2e
-h = fg #cdd6f4 bg #1e1e2e negrito
-i = fg #a6adc8 bg #1e1e2e itálico
-j = fg #fab387 bg #1e1e2e
+a = fg #2a303b bg #0b0d11
+b = fg #8689f4 bg #0b0d11
+c = fg - bg #0b0d11 negrito apagado
+d = fg - bg #0b0d11
+e = fg #a9aeba bg #0b0d11
+f = fg #a99cf7 bg #0b0d11 negrito sublinhado
+g = fg #eaecf2 bg #0b0d11
+h = fg #eaecf2 bg #0b0d11 negrito
+i = fg #a9aeba bg #0b0d11 itálico
+j = fg #e0b25c bg #0b0d11
 == arquivo ==
 ---
 title: Notas

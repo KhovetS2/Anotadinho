@@ -68,7 +68,7 @@
   "kanban__add-card": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(152, 158, 183)",
@@ -112,7 +112,7 @@
   "kanban__add-column-btn": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "8px",
+      "border-radius": "12px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(152, 158, 183)",
@@ -156,7 +156,7 @@
   "kanban__card": {
     "estilos": {
       "background-color": "rgb(61, 64, 79)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(228, 232, 245)",
@@ -178,7 +178,7 @@
   "kanban__card-action": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(152, 158, 183)",
       "border-top-width": "0px",
       "color": "rgb(152, 158, 183)",
@@ -222,7 +222,7 @@
   "kanban__card-badge": {
     "estilos": {
       "background-color": "rgb(39, 41, 48)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(152, 158, 183)",
       "border-top-width": "0px",
       "color": "rgb(152, 158, 183)",
@@ -376,7 +376,7 @@
   "kanban__col-delete": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(152, 158, 183)",
       "border-top-width": "0px",
       "color": "rgb(152, 158, 183)",
@@ -442,7 +442,7 @@
   "kanban__column": {
     "estilos": {
       "background-color": "rgb(50, 52, 63)",
-      "border-radius": "8px",
+      "border-radius": "12px",
       "border-top-color": "rgb(228, 232, 245)",
       "border-top-width": "0px",
       "color": "rgb(228, 232, 245)",

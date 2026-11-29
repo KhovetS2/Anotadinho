@@ -60,25 +60,25 @@ addddddddddddddddddddddddddddddabddddddddddddddddddddddddddddddddddddddddddddddd
 addddddddddddddddddddddddddddddabddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
 addddddddddddddddddddddddddddddabddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabssssssssssssssbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-a = fg #45475a bg #1e1e2e
-b = fg #89b4fa bg #1e1e2e
-c = fg - bg #1e1e2e negrito apagado
-d = fg - bg #1e1e2e
-e = fg #cdd6f4 bg #1e1e2e
-f = fg #41404d bg #1e1e2e
-g = fg #89b4fa bg #41404d
-h = fg - bg #41404d
-i = fg #66697f bg #41404d
-j = fg #a6adc8 bg #41404d negrito
-k = fg #1e1e2e bg #89b4fa
-l = fg #f9e2af bg #41404d
-m = fg #cdd6f4 bg #41404d
-n = fg #fab387 bg #3f343b
-o = fg #a6e3a1 bg #323c3f
-p = fg #89b4fa bg #2e354d
-q = fg #f38ba8 bg #3e2e40
-r = fg #a6adc8 bg #41404d
-s = fg #fab387 bg #1e1e2e
+a = fg #2a303b bg #0b0d11
+b = fg #8689f4 bg #0b0d11
+c = fg - bg #0b0d11 negrito apagado
+d = fg - bg #0b0d11
+e = fg #eaecf2 bg #0b0d11
+f = fg #2e2e2d bg #0b0d11
+g = fg #8689f4 bg #2e2e2d
+h = fg - bg #2e2e2d
+i = fg #5d616a bg #2e2e2d
+j = fg #a9aeba bg #2e2e2d negrito
+k = fg #0b0d11 bg #8689f4
+l = fg #e0b25c bg #2e2e2d
+m = fg #eaecf2 bg #2e2e2d
+n = fg #e0b25c bg #2b261c
+o = fg #5fc98a bg #182923
+p = fg #8689f4 bg #1d2033
+q = fg #e06c6c bg #2b1b1f
+r = fg #a9aeba bg #2e2e2d
+s = fg #e0b25c bg #0b0d11
 == arquivo ==
 Antes.
 

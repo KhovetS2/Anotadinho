@@ -19,7 +19,7 @@ fi
 export PATH="$HOME/.cargo/bin:$PATH"
 
 VAULT="$ROOT_DIR/VaultAnotadinho"
-TEMA="escuro"
+TEMA="anotadinho"
 VIGIAR=1
 
 while [ $# -gt 0 ]; do
@@ -30,7 +30,7 @@ while [ $# -gt 0 ]; do
         -h|--help)
             sed -n '2,9p' "$0" | sed 's/^# \?//'
             echo
-            echo "uso: $0 [--vault CAMINHO] [--tema escuro|papel|contraste|claro] [--uma-vez]"
+            echo "uso: $0 [--vault CAMINHO] [--tema anotadinho|anotadinho-claro|mocha|escuro|papel|contraste|claro] [--uma-vez]"
             exit 0 ;;
         *) echo "opção desconhecida: $1" >&2; exit 2 ;;
     esac

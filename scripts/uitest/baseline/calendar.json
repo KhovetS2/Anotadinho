@@ -2,7 +2,7 @@
   "badge--info.calendar-grid__bar": {
     "estilos": {
       "background-color": "color(srgb 0 0.709804 1 / 0.15)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(0, 181, 255)",
       "border-top-width": "0px",
       "color": "rgb(0, 181, 255)",
@@ -46,7 +46,7 @@
   "calendar-grid__add-btn": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(152, 158, 183)",
@@ -68,7 +68,7 @@
   "calendar-grid__add-btn.calendar-grid__add-btn--ghost": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(152, 158, 183)",
@@ -90,7 +90,7 @@
   "calendar-grid__bar": {
     "estilos": {
       "background-color": "rgb(61, 64, 79)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(228, 232, 245)",
       "border-top-width": "0px",
       "color": "rgb(228, 232, 245)",
@@ -310,7 +310,7 @@
   "calendar-grid__nav-btn": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(152, 158, 183)",
@@ -354,7 +354,7 @@
   "calendar-grid__today-btn": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(152, 158, 183)",
@@ -376,7 +376,7 @@
   "calendar-grid__view-select": {
     "estilos": {
       "background-color": "rgb(61, 64, 79)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(228, 232, 245)",

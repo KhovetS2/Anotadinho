@@ -2,7 +2,7 @@
   "callout.callout--info": {
     "estilos": {
       "background-color": "color(srgb 0.180392 0.244392 0.307294)",
-      "border-radius": "8px",
+      "border-radius": "12px",
       "border-top-color": "color(srgb 0 0.709804 1 / 0.4)",
       "border-top-width": "1px",
       "color": "rgb(228, 232, 245)",
@@ -24,7 +24,7 @@
   "callout__body.embed-md": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgba(0, 0, 0, 0)",
       "border-top-width": "1px",
       "color": "rgb(228, 232, 245)",
@@ -46,7 +46,7 @@
   "callout__collapse": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(152, 158, 183)",
       "border-top-width": "0px",
       "color": "rgb(152, 158, 183)",
@@ -90,7 +90,7 @@
   "callout__title": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgba(0, 0, 0, 0)",
       "border-top-width": "1px",
       "color": "rgb(228, 232, 245)",
@@ -112,7 +112,7 @@
   "callout__variant": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(0, 181, 255)",
       "border-top-width": "0px",
       "color": "rgb(0, 181, 255)",

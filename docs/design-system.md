@@ -9,26 +9,37 @@ as variáveis.
 
 ### Cores
 
-| Token | Valor | Uso |
+Os valores moram nos blocos de tema do `main.css`. O padrão é
+`anotadinho` (ciclo 530), com o par claro `anotadinho-claro`; `mocha`,
+`escuro`, `claro`, `papel` e `contraste` continuam disponíveis.
+
+| Token | Anotadinho / claro | Uso |
 |---|---|---|
-| `--bg-base` | `#272930` | Fundo principal |
-| `--bg-surface` | `#32343F` | Cards, sidebar, header |
-| `--bg-elevated` | `#3D404F` | Hover, selecionado, dialogs |
-| `--text-primary` | `#E4E8F5` | Texto principal |
-| `--text-muted` | `#989EB7` | Texto secundário, placeholders |
-| `--accent-blue` | `#00B5FF` | Links, destaque, selecionado |
-| `--accent-purple` | `#9327FF` | Gradientes, blockquotes |
-| `--border` | `#3D404F` | Bordas, divisores |
-| `--success` | `#248569` | Status salvo |
-| `--warning` | `#DB7E21` | Dirty state |
-| `--error` | `#E71D32` | Erros, botão excluir hover |
+| `--bg-base` | `#101317` / `#F5F5F3` | Fundo principal |
+| `--bg-sidebar` | `#171A20` / `#FBFBFA` | Barra lateral |
+| `--bg-surface` | `#1E2229` / `#FFFFFF` | Cards, header |
+| `--bg-elevated` | `#252A33` / `#FFFFFF` | Dialogs, menus |
+| `--bg-inset` | `#0C0F13` / `#F1F1EE` | Campos, código |
+| `--bg-hover` | `#2B313B` / `#EFEFEC` | Hover |
+| `--bg-active` | `#323947` / `#E7E7E3` | Selecionado |
+| `--bg-term` | `#0B0D11` / — | Fundo da TUI |
+| `--text-primary` | `#EAECF2` / `#1B1D22` | Texto principal |
+| `--text-muted` | `#A9AEBA` / `#5D6169` | Texto secundário |
+| `--text-tertiary` | `#6F7581` / `#8F939B` | Metadados, dicas |
+| `--border` | `#2A303B` / `#E4E4E0` | Bordas, divisores |
+| `--accent-blue` | `#8689F4` / `#5B5CDA` | Destaque (o nome é histórico) |
+| `--accent-soft` | destaque a 15% | Fundo de item ativo |
+| `--success` | `#5FC98A` / `#2E9E5F` | Status ok |
+| `--warning` | `#E0B25C` / `#C78A24` | Atenção |
+| `--error` | `#E06C6C` / `#D64545` | Erro, excluir |
+| `--info` | `#5FA8E0` / `#2E7FC4` | Informação |
 
 Pra variações translúcidas de uma cor (ex: fundo de badge, anel de foco),
 use `color-mix(in srgb, var(--token) X%, transparent)` em vez de cravar um
-`rgba(...)` — assim a variação segue o token automaticamente se ele mudar
-de novo no futuro (isso já aconteceu uma vez: a paleta foi trocada e vários
-`rgba()` cravados no CSS ficaram desatualizados até serem encontrados numa
-revisão).
+`rgba(...)` — assim a variação segue o token automaticamente se ele mudar.
+
+A TUI lê este CSS e só entende cor em hex: token que ela usa não pode ser
+`color-mix` no bloco do tema.
 
 ### Espaçamento
 
@@ -43,18 +54,22 @@ revisão).
 
 ### Tipografia
 
-| Token | Stack |
-|---|---|
-| `--font-sans` | Inter, system-ui, -apple-system, sans-serif |
-| `--font-mono` | JetBrains Mono, Fira Code, monospace |
-
-### Bordas
+Fontes vendorizadas em `ui/vendor/fontes/` (OFL).
 
 | Token | Valor |
 |---|---|
-| `--r-sm` | 4px |
-| `--r-md` | 8px |
-| `--r-lg` | 12px |
+| `--font-sans` | Space Grotesk |
+| `--font-mono` | JetBrains Mono |
+| `--fs-h1` / `--fs-h2` / `--fs-h3` | 26 / 20 / 16px (700 / 650 / 600) |
+| `--fs-body` + `--lh-body` | 14px, altura 22px |
+| `--fs-small` / `--fs-overline` / `--fs-mono` | 12 / 11 / 13px |
+
+### Bordas e elevação
+
+| Token | Valor |
+|---|---|
+| `--r-sm` / `--r-md` / `--r-lg` / `--r-full` | 8 / 12 / 16px / pílula |
+| `--shadow-card` / `--shadow-pop` | cartão / menu e modal |
 
 ## Convenções de CSS
 

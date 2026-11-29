@@ -25,7 +25,7 @@ use ratatui::style::{Color, Modifier, Style};
 const CSS: &str = include_str!("../../../ui/src/styles/main.css");
 
 /// Os temas que o app oferece.
-pub const TEMAS: [&str; 5] = ["mocha", "escuro", "papel", "contraste", "claro"];
+pub const TEMAS: [&str; 7] = ["anotadinho", "anotadinho-claro", "mocha", "escuro", "papel", "contraste", "claro"];
 
 /// O papel de um pedaço da tela — o nome que o tema resolve.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -192,6 +192,13 @@ impl Tema {
                     cores.insert(chave, valor);
                 }
             }
+        }
+        // O terminal tem fundo próprio no design (`--bg-term`, ciclo 530).
+        // Trocar aqui, e não em cada desenho: `bg-base` é usado tanto
+        // como fundo quanto como texto sobre destaque, em dezenas de
+        // lugares.
+        if let Some(fundo) = cores.get("bg-term").copied() {
+            cores.insert("bg-base".into(), fundo);
         }
         Self { cores, botoes: "arredondado".into() }
     }
@@ -567,6 +574,16 @@ fn hex(valor: &str) -> Option<Color> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn o_tema_do_redesign_usa_o_fundo_do_terminal() {
+        let t = Tema::novo("anotadinho");
+        assert_eq!(t.cor("bg-base", Color::Reset), Color::Rgb(0x0B, 0x0D, 0x11));
+        assert_eq!(t.cor("accent-blue", Color::Reset), Color::Rgb(0x86, 0x89, 0xF4));
+        // O claro não define `--bg-term`: fica com o fundo da janela.
+        let claro = Tema::novo("anotadinho-claro");
+        assert_eq!(claro.cor("bg-base", Color::Reset), Color::Rgb(0xF5, 0xF5, 0xF3));
+    }
 
     #[test]
     fn le_a_cor_de_destaque_do_css_da_janela() {

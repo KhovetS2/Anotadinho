@@ -2,7 +2,7 @@
   "gallery": {
     "estilos": {
       "background-color": "rgb(50, 52, 63)",
-      "border-radius": "8px",
+      "border-radius": "12px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(228, 232, 245)",
@@ -24,7 +24,7 @@
   "gallery__add": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(152, 158, 183)",
@@ -68,7 +68,7 @@
   "gallery__btn": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(152, 158, 183)",
       "border-top-width": "0px",
       "color": "rgb(152, 158, 183)",
@@ -90,7 +90,7 @@
   "gallery__btn.gallery__btn--danger": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(152, 158, 183)",
       "border-top-width": "0px",
       "color": "rgb(152, 158, 183)",
@@ -134,7 +134,7 @@
   "gallery__caption-input": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgba(0, 0, 0, 0)",
       "border-top-width": "1px",
       "color": "rgb(152, 158, 183)",
@@ -332,7 +332,7 @@
   "gallery__sizes": {
     "estilos": {
       "background-color": "rgba(0, 0, 0, 0)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(228, 232, 245)",
@@ -354,7 +354,7 @@
   "gallery__thumb": {
     "estilos": {
       "background-color": "rgb(39, 41, 48)",
-      "border-radius": "4px",
+      "border-radius": "8px",
       "border-top-color": "rgb(61, 64, 79)",
       "border-top-width": "1px",
       "color": "rgb(228, 232, 245)",
