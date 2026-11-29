@@ -525,3 +525,52 @@ telas.push({
 // deles. O `envolver` do `run.mjs` cobre isso normalizando entre
 // cenários; esta nota fica pra quem for mexer aqui não desfazer a
 // proteção sem saber.
+
+// ── abas (531) ──────────────────────────────────────────────────────
+
+// Clicar na MARGEM da aba (o próprio `.tab-bar__tab`, não o título) não
+// fazia nada, e o fechar tinha o tamanho do caractere. A página inicial
+// entra pra haver duas abas: sem ela, abrir outra página reaproveita a aba.
+telas.push({
+  nome: "abas: a aba inteira responde ao clique e o fechar tem área própria (531)",
+  async fn(bridge, ctx) {
+    const CHAVE = "'anotadinho.home_page::' + JSON.parse(localStorage.getItem('anotadinho.vault_path'))";
+    const anterior = await bridge.js(`localStorage.getItem(${CHAVE})`);
+    const ATIVA = "document.querySelector('.tab-bar__tab--active')?.dataset.path";
+    const aba = (path) => `document.querySelector('.tab-bar__tab[data-path=${JSON.stringify(path)}]')`;
+    try {
+      ctx.escrever("---\ntitle: __uitest\n---\n\nUma página com corpo.\n");
+      await bridge.js(`(localStorage.setItem(${CHAVE}, JSON.stringify('pages/incio.md')), true)`);
+      await recarregarEstavel(bridge);
+      await abrirPaginaEstavel(bridge, ctx.nomePagina);
+      await esperar(bridge, "document.querySelectorAll('.tab-bar__tab').length === 2", "as duas abas");
+
+      await bridge.js(`(${aba("pages/incio.md")}.click(), true)`);
+      await esperar(bridge, `${ATIVA} === 'pages/incio.md'`, "a margem da aba inicial trocar a página", 3000);
+      await bridge.js(`(${aba(ctx.pagina)}.click(), true)`);
+      await esperar(bridge, `${ATIVA} === '${ctx.pagina}'`, "a margem da outra aba trocar de volta", 3000);
+
+      const medida = await bridge.js(`(() => {
+        const bar = getComputedStyle(document.querySelector('.tab-bar'));
+        const r = ${aba(ctx.pagina)}.querySelector('.tab-bar__tab-close').getBoundingClientRect();
+        return { selecao: bar.webkitUserSelect, l: Math.round(r.width), a: Math.round(r.height) };
+      })()`);
+      ctx.assertEq(medida.selecao, "none", "o texto da barra de abas pode ser selecionado");
+      ctx.assert(medida.l >= 20 && medida.a >= 20, `fechar pequeno demais: ${medida.l}x${medida.a}`);
+
+      // Fechar uma aba que não está ativa não pode abri-la antes.
+      await bridge.js(`(${aba("pages/incio.md")}.click(), true)`);
+      await esperar(bridge, `${ATIVA} === 'pages/incio.md'`, "voltar pra inicial");
+      await bridge.js(`(${aba(ctx.pagina)}.querySelector('.tab-bar__tab-close').click(), true)`);
+      await esperar(bridge, "document.querySelectorAll('.tab-bar__tab').length === 1", "a aba fechar");
+      ctx.assertEq(await bridge.js(ATIVA), "pages/incio.md", "fechar mudou a aba ativa");
+    } finally {
+      await bridge.js(
+        anterior === null
+          ? `(localStorage.removeItem(${CHAVE}), true)`
+          : `(localStorage.setItem(${CHAVE}, ${JSON.stringify(anterior)}), true)`,
+      );
+      await recarregarEstavel(bridge);
+    }
+  },
+});

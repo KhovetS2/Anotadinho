@@ -821,6 +821,10 @@ body {
     flex-shrink: 0;
     overflow-x: auto;
     overflow-y: hidden;
+    /* O WebKitGTK só entende a forma com prefixo: sem ela, clicar nas abas
+       em sequência selecionava o título (ciclo 531). */
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 .tab-bar::-webkit-scrollbar {
@@ -839,7 +843,6 @@ body {
     cursor: pointer;
     transition: background 0.12s ease, color 0.12s ease;
     white-space: nowrap;
-    user-select: none;
     border-bottom: 2px solid transparent;
     margin-bottom: 0;
     flex-shrink: 0;
@@ -889,17 +892,25 @@ body {
     opacity: 0.7;
 }
 
+/* Área de clique própria, maior que o desenho do ícone (ciclo 531). */
 .tab-bar__tab-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-right: -0.25rem;
+    padding: 0;
     background: none;
     border: none;
     color: var(--text-muted);
     cursor: pointer;
-    font-size: 0.875rem;
-    padding: 0 2px;
+    font-size: var(--fs-small);
     line-height: 1;
     opacity: 0;
     transition: opacity 0.1s;
-    border-radius: 3px;
+    border-radius: var(--r-sm);
 }
 
 .tab-bar__tab:hover .tab-bar__tab-close,

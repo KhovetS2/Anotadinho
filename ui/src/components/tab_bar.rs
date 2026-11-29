@@ -68,6 +68,9 @@ pub fn tab_bar(props: &TabBarProps) -> Html {
                     let meta = meta.clone();
                     Callback::from(move |_: ()| on_select.emit(meta.clone()))
                 };
+                // O clique é da ABA inteira, não só do título: com o
+                // `onclick` no `<span>`, clicar na margem não fazia nada e
+                // parecia que a troca falhava de vez em quando (ciclo 531).
                 let onclick = {
                     let activate = activate.clone();
                     Callback::from(move |_: MouseEvent| activate.emit(()))
@@ -75,10 +78,10 @@ pub fn tab_bar(props: &TabBarProps) -> Html {
                 let onkeydown = crate::keyboard_activate::activate_on_enter_or_space(activate);
                 let nav_item_id = format!("tab-{}", i);
                 html! {
-                    <div {class} data-path={page.path.clone()}>
-                        <span class="tab-bar__tab-title" {title} tabindex="0"
+                    <div {class} {title} data-path={page.path.clone()} {onclick}>
+                        <span class="tab-bar__tab-title" tabindex="0"
                             data-nav-item={nav_item_id} data-nav-parent="tabbar"
-                            {onclick} {onkeydown}>
+                            {onkeydown}>
                             if let Some(n) = shortcut_num {
                                 <span class="tab-bar__tab-num">{ n }</span>
                             }
@@ -89,9 +92,14 @@ pub fn tab_bar(props: &TabBarProps) -> Html {
                             }
                         </span>
                         if !is_home {
-                            <button class="tab-bar__tab-close"
-                                onclick={Callback::from(move |_| on_close.emit(i))}>
-                                { "×" }
+                            // Sem `stop_propagation` o clique sobe pra aba e
+                            // reabre a que acabou de ser fechada.
+                            <button class="tab-bar__tab-close" type="button" title="Fechar aba"
+                                onclick={Callback::from(move |e: MouseEvent| {
+                                    e.stop_propagation();
+                                    on_close.emit(i);
+                                })}>
+                                <Icon name="x" />
                             </button>
                         }
                     </div>
