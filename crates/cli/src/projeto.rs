@@ -412,20 +412,22 @@ pub(crate) fn run_tarefa(vault: &str, action: TarefaCommand) -> Result<(), Strin
                     EtapaTarefa::all().iter().map(|e| e.slug()).collect::<Vec<_>>().join(", ")
                 )
             })?;
-            let atual = handle_read_page(vault.to_string(), page_path.clone())?;
+            let atual = crate::ler_proposto(vault, &page_path)?;
             let novo = projeto::mudar_etapa(&atual, destino, Quem::Humano)?;
-            let id = crate::propor_conteudo(
+            let id = crate::propor_conteudo_com(
                 vault,
                 page_path,
                 novo,
                 format!("mover a tarefa para \"{}\"", destino.slug()),
                 autor,
                 None,
-            )?;
+                true,
+            )?
+            .id;
             println!("{id}");
         }
         TarefaCommand::Sprint { page_path, sprint, autor } => {
-            let atual = handle_read_page(vault.to_string(), page_path.clone())?;
+            let atual = crate::ler_proposto(vault, &page_path)?;
             let t = Tarefa::ler(&page_path, &atual).ok_or_else(|| format!("{page_path} não é uma tarefa"))?;
             let nova = if sprint.trim().eq_ignore_ascii_case("backlog") {
                 None
@@ -438,7 +440,7 @@ pub(crate) fn run_tarefa(vault: &str, action: TarefaCommand) -> Result<(), Strin
             };
             let novo = anotadinho_core::sprint::mudar_sprint_da_tarefa(&atual, nova)?;
             let destino = nova.map(|n| format!("sprint {n}")).unwrap_or_else(|| "backlog".into());
-            let id = crate::propor_conteudo(vault, page_path, novo, format!("mover a tarefa pra {destino}"), autor, None)?;
+            let id = crate::propor_conteudo_com(vault, page_path, novo, format!("mover a tarefa pra {destino}"), autor, None, true)?.id;
             println!("{id}");
         }
     }
@@ -491,9 +493,9 @@ pub(crate) fn run_sprint(vault: &str, json: bool, action: SprintCommand) -> Resu
         SprintCommand::Iniciar { slug, sprint, autor } => {
             let s = sprint_do_projeto(vault, &slug, &sprint)?;
             let todas = anotadinho_ipc::handle_sprints_do_projeto(vault.to_string(), slug)?;
-            let texto = handle_read_page(vault.to_string(), s.caminho.clone())?;
+            let texto = crate::ler_proposto(vault, &s.caminho)?;
             let novo = anotadinho_core::sprint::mudar_estado(&texto, &s.caminho, EstadoSprint::Ativa, &todas)?;
-            let id = crate::propor_conteudo(vault, s.caminho, novo, format!("iniciar a sprint \"{}\"", s.nome), autor, None)?;
+            let id = crate::propor_conteudo_com(vault, s.caminho, novo, format!("iniciar a sprint \"{}\"", s.nome), autor, None, true)?.id;
             println!("{id}");
         }
         SprintCommand::Encerrar { slug, sprint, pendentes, autor } => {

@@ -11642,7 +11642,7 @@ mod testes {
         // 471). A lista rola num terminal baixo; aqui quer-se vê-la inteira.
         let tela = desenho(&mut e, 160, 40).join("\n");
         assert!(tela.contains("Ferramentas do agente"), "{tela}");
-        assert!(tela.contains("ler_pagina(path)") && tela.contains("propor(path, conteudo"), "{tela}");
+        assert!(tela.contains("ler_pagina(path)") && tela.contains("propor(path, [conteudo]"), "{tela}");
         // A de escrita aparece marcada, e as de leitura também se declaram.
         assert!(tela.contains("✎ propor") && tela.contains("leitura"), "{tela}");
         // Uma linha por ferramenta do contrato.

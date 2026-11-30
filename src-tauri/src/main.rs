@@ -438,6 +438,7 @@ fn delete_asset(vault_path: String, asset_path: String) -> Result<(), String> {
 }
 
 /// Grava uma proposta de escrita pra revisão (ciclo 204).
+// Pedidos pra mesma página se somam numa proposta só (ciclo 537).
 #[tauri::command]
 fn propor(
     vault_path: String,

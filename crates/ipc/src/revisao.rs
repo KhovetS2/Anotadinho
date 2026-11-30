@@ -183,10 +183,7 @@ fn propor_problemas(vault_path: &str, tarefa: &Tarefa, resposta: &str, quando: &
     // A proposta PENDENTE pra mesma página é a base desta: aplicar a nova
     // por cima de uma página que ainda não tem a anterior apagaria o que
     // a anterior trouxe.
-    let pendente = crate::handle_listar_propostas(vault_path.to_string())
-        .ok()
-        .and_then(|ps| ps.into_iter().filter(|p| p.alvo == alvo).max_by(|a, b| a.quando.cmp(&b.quando).then(a.id.cmp(&b.id))))
-        .map(|p| p.conteudo);
+    let pendente = crate::projeto::conteudo_pendente(vault_path, &alvo);
     let base = pendente.or_else(|| handle_read_page(vault_path.to_string(), alvo.clone()).ok()).unwrap_or_else(|| {
         let caminho = projeto::caminho_do_projeto(&tarefa.projeto);
         let titulo = handle_read_page(vault_path.to_string(), caminho.clone())
@@ -207,7 +204,7 @@ fn propor_problemas(vault_path: &str, tarefa: &Tarefa, resposta: &str, quando: &
         quando.to_string(),
         None,
     );
-    Some(match crate::handle_propor(vault_path.to_string(), p) {
+    Some(match crate::handle_propor_com(vault_path.to_string(), p, true) {
         Ok(_) => format!("Propôs {n} problema(s) pra base do projeto ({alvo}): aprove na fila de propostas."),
         Err(e) => format!("Não consegui propor os problemas pra base ({alvo}): {e}"),
     })

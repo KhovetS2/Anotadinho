@@ -225,6 +225,11 @@ fn texto_erro(id: Value, s: String) -> Value {
     ok(id, json!({ "content": [{ "type": "text", "text": s }], "isError": true }))
 }
 
+fn resposta_de_proposta(p: &anotadinho_ipc::Proposto) -> String {
+    let feito = if p.unida { "somada à proposta pendente" } else { "criada" };
+    format!("proposta {} {feito}. A página NÃO foi escrita — ela aguarda revisão humana.", p.id)
+}
+
 fn chamar(vault: &str, id: Value, params: Option<&Value>) -> Value {
     let Some(params) = params else {
         return erro(id, -32602, "faltou `params`");
@@ -272,6 +277,29 @@ fn chamar(vault: &str, id: Value, params: Option<&Value>) -> Value {
         }
         "propor" => {
             let path = arg_str("path");
+            let lote = Some(arg_str("lote")).filter(|l| !l.trim().is_empty());
+            let conteudo = args.get("conteudo").and_then(|v| v.as_str());
+            if let Some(t) = args.get("trechos").filter(|t| !t.is_null()) {
+                if conteudo.is_some_and(|c| !c.is_empty()) {
+                    return texto_erro(id, "mande `conteudo` OU `trechos`, não os dois".into());
+                }
+                // Há modelo que manda a lista como texto JSON.
+                let trocas = match t.as_str() {
+                    Some(s) => serde_json::from_str(s),
+                    None => serde_json::from_value(t.clone()),
+                };
+                let trocas = match trocas {
+                    Ok(t) => t,
+                    Err(e) => return texto_erro(id, format!("`trechos` é uma lista de {{antigo, novo}}: {e}")),
+                };
+                return match anotadinho_ipc::handle_propor_trechos(vault.to_string(), path, trocas, arg_str("motivo"), "mcp".into(), crate::agora_legivel(), lote) {
+                    Ok(p) => texto(id, resposta_de_proposta(&p)),
+                    Err(e) => texto_erro(id, e),
+                };
+            }
+            let Some(conteudo) = conteudo else {
+                return texto_erro(id, "faltou `conteudo` (página inteira) ou `trechos`".into());
+            };
             let existe = std::path::Path::new(vault).join(&path).exists();
             let proposta = anotadinho_core::proposta::Proposta {
                 id: format!(
@@ -291,18 +319,14 @@ fn chamar(vault: &str, id: Value, params: Option<&Value>) -> Value {
                 } else {
                     anotadinho_core::proposta::Operacao::Criar
                 },
-                conteudo: arg_str("conteudo"),
+                conteudo: conteudo.to_string(),
                 origem: None,
                 revisao: None,
-                lote: Some(arg_str("lote")).filter(|l| !l.trim().is_empty()),
+                lote,
             };
-            match anotadinho_ipc::handle_propor(vault.to_string(), proposta) {
-                Ok(id_p) => texto(
-                    id,
-                    format!(
-                        "proposta {id_p} criada. A página NÃO foi escrita — ela aguarda revisão humana."
-                    ),
-                ),
+            let refazer = args.get("refazer").and_then(|v| v.as_bool()).unwrap_or(false);
+            match anotadinho_ipc::handle_propor_com(vault.to_string(), proposta, refazer) {
+                Ok(p) => texto(id, resposta_de_proposta(&p)),
                 Err(e) => texto_erro(id, e),
             }
         }

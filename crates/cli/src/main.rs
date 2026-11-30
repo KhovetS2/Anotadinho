@@ -10,7 +10,7 @@ use anotadinho_core::embed::{self, DocSegment, EmbedData, EmbedKind};
 use anotadinho_core::query::{Aggregate, Condition, Query, QueryOp, Sort};
 use anotadinho_ipc::{
     handle_create_page_from_template, handle_export_folder, handle_list_templates,
-    handle_aplicar_proposta, handle_listar_propostas, handle_propor, handle_read_page,
+    handle_aplicar_proposta, handle_listar_propostas, handle_read_page,
     handle_read_page_versioned, handle_recusar_proposta, handle_scan_vault, handle_search_content,
     handle_write_page_checked,
 };
@@ -130,6 +130,13 @@ enum Command {
         /// Arquivo com o conteúdo proposto. Omitido = lê do stdin.
         #[arg(long)]
         file: Option<String>,
+        /// Em vez da página inteira, só o que muda: arquivo (ou `-`) com
+        /// uma lista YAML ou JSON de `antigo` e `novo`.
+        #[arg(long, conflicts_with_all = ["file", "refazer"])]
+        trechos: Option<String>,
+        /// Substitui a proposta pendente desta página em vez de somar a ela.
+        #[arg(long)]
+        refazer: bool,
         /// Por que esta mudança.
         #[arg(long, default_value = "")]
         motivo: String,
@@ -635,7 +642,24 @@ fn run(cli: Cli) -> Result<(), String> {
                 std::thread::sleep(std::time::Duration::from_millis(intervalo_ms));
             }
         }
-        Command::Propor { page_path, file, motivo, autor, lote } => {
+        Command::Propor { page_path, file, trechos, refazer, motivo, autor, lote } => {
+            if let Some(origem) = trechos {
+                let yaml = if origem == "-" {
+                    let mut buf = String::new();
+                    std::io::stdin()
+                        .read_to_string(&mut buf)
+                        .map_err(|e| format!("erro ao ler stdin: {e}"))?;
+                    buf
+                } else {
+                    std::fs::read_to_string(&origem).map_err(|e| format!("erro ao ler {origem}: {e}"))?
+                };
+                let trocas = serde_yaml::from_str(&yaml)
+                    .map_err(|e| format!("os trechos são uma lista de `antigo` e `novo`: {e}"))?;
+                let p = anotadinho_ipc::handle_propor_trechos(cli.vault.clone(), page_path, trocas, motivo, autor, agora_legivel(), lote)?;
+                avisar_se_unida(&p);
+                println!("{}", p.id);
+                return Ok(());
+            }
             let conteudo = match &file {
                 Some(p) => std::fs::read_to_string(p)
                     .map_err(|e| format!("erro ao ler {p}: {e}"))?,
@@ -647,8 +671,9 @@ fn run(cli: Cli) -> Result<(), String> {
                     buf
                 }
             };
-            let id = propor_conteudo(&cli.vault, page_path, conteudo, motivo, autor, lote)?;
-            println!("{id}");
+            let p = propor_conteudo_com(&cli.vault, page_path, conteudo, motivo, autor, lote, refazer)?;
+            avisar_se_unida(&p);
+            println!("{}", p.id);
         }
         Command::Etapa { page_path, para, resumo, autor } => {
             let destino = anotadinho_core::fluxo::Etapa::from_slug(&para).ok_or_else(|| {
@@ -674,21 +699,22 @@ fn run(cli: Cli) -> Result<(), String> {
                 ),
                 None => None,
             };
-            let atual = handle_read_page(cli.vault.clone(), page_path.clone())?;
+            let atual = ler_proposto(&cli.vault, &page_path)?;
             let novo = anotadinho_core::fluxo::aplicar_etapa_no_texto(
                 &atual,
                 destino,
                 texto.as_deref().map(str::trim).filter(|s| !s.is_empty()),
             )?;
-            let id = propor_conteudo(
+            let p = propor_conteudo_com(
                 &cli.vault,
                 page_path,
                 novo,
                 format!("mover a etapa para \"{}\"", destino.slug()),
                 autor,
                 None,
+                true,
             )?;
-            println!("{id}");
+            println!("{}", p.id);
         }
         Command::Init => {
             let criados = anotadinho_ipc::handle_criar_vault(cli.vault.clone(), crate::projeto::hoje())?;
@@ -895,6 +921,18 @@ fn propor_conteudo(
     autor: String,
     lote: Option<String>,
 ) -> Result<String, String> {
+    propor_conteudo_com(vault, page_path, conteudo, motivo, autor, lote, false).map(|p| p.id)
+}
+
+fn propor_conteudo_com(
+    vault: &str,
+    page_path: String,
+    conteudo: String,
+    motivo: String,
+    autor: String,
+    lote: Option<String>,
+    refazer: bool,
+) -> Result<anotadinho_ipc::Proposto, String> {
     let existe = std::path::Path::new(vault).join(&page_path).exists();
     let proposta = anotadinho_core::proposta::Proposta {
         // Id derivado do alvo + relógio: legível na listagem e único o
@@ -922,7 +960,27 @@ fn propor_conteudo(
         revisao: None,
         lote,
     };
-    handle_propor(vault.to_string(), proposta)
+    anotadinho_ipc::handle_propor_com(vault.to_string(), proposta, refazer)
+}
+
+/// A página como ela VAI ficar: com proposta pendente, o conteúdo dela.
+/// Quem lê, muda um pedaço e propõe de volta tem que partir daqui (e propor
+/// com `refazer`), senão a mudança seguinte bate na anterior (ciclo 537).
+fn ler_proposto(vault: &str, page_path: &str) -> Result<String, String> {
+    let pendente = handle_listar_propostas(vault.to_string())?
+        .into_iter()
+        .find(|p| p.alvo == page_path && p.lote.is_none());
+    match pendente {
+        Some(p) => Ok(p.conteudo),
+        None => handle_read_page(vault.to_string(), page_path.to_string()),
+    }
+}
+
+/// No stderr: quem lê o stdout espera só o id.
+fn avisar_se_unida(p: &anotadinho_ipc::Proposto) {
+    if p.unida {
+        eprintln!("somada à proposta que já esperava revisão pra esta página");
+    }
 }
 
 /// Conta quantas páginas há por valor de uma chave, em ordem estável.

@@ -86,6 +86,19 @@ cli propostas          # o humano revisa
 O arquivo de `--file` pode estar fora do vault; quem precisa estar dentro
 é a página alvo. Página nova e página existente usam o mesmo comando.
 
+Em página que já existe, prefira mandar só o que muda (ciclo 537):
+
+```bash
+cli propor pages/specs/x.md --trechos /tmp/trocas.yaml --motivo "por quê"
+# - antigo: "linha copiada exata da página"
+#   novo: "o que entra no lugar"
+# - novo: "sem `antigo`, acrescenta no fim"
+```
+
+Pedidos pra mesma página se somam numa proposta só. Quando dois mudam o
+mesmo trecho, o segundo é recusado; `--refazer` com a página inteira
+substitui a proposta pendente.
+
 `propor` grava um diff pra revisão humana em vez de escrever direto. É o
 modo recomendado pra você. Uma nota é trabalho de alguém: sobrescrever
 sem revisão não é um risco teórico, é o que já aconteceu.

@@ -996,7 +996,12 @@ fn etapa_propoe_em_vez_de_gravar() {
     // muda. O que muda é a fila de revisão.
     assert_eq!(fs::read_to_string(&alvo).unwrap(), antes, "o agente gravou direto");
     let fila = dir.path().join(".anotadinho/propostas");
-    let pendentes: Vec<_> = fs::read_dir(&fila).unwrap().filter_map(Result::ok).collect();
+    // O `.base` ao lado (ciclo 537) não é proposta.
+    let pendentes: Vec<_> = fs::read_dir(&fila)
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+        .collect();
     assert_eq!(pendentes.len(), 1, "a proposta não entrou na fila");
     let json = fs::read_to_string(pendentes[0].path()).unwrap();
     assert!(json.contains("concluida"), "a proposta não leva a etapa nova:\n{json}");
@@ -1327,4 +1332,34 @@ fn mcp_plano_errado_volta_como_erro_pro_agente() {
     let r = mcp(&dir, &[chamada(1, "propor_plano_de_projeto", serde_json::json!({ "plano": "projeto:\n  titulo: X\n  descricao: y\n" }))]);
     assert_eq!(r[0]["result"]["isError"], true, "{}", r[0]);
     assert!(texto_da(&r[0]).contains("descricao"));
+}
+
+/// Ciclo 537: o agente manda só o que muda, e três pedidos na mesma página
+/// viram uma proposta.
+#[test]
+fn propor_por_trechos_soma_numa_proposta_so() {
+    let dir = setup_vault();
+    let alvo = "pages/specs/trechos.md";
+    fs::write(dir.path().join(alvo), "---\ntitle: T\n---\num\ndois\ntrês\n").unwrap();
+    let vault = dir.path().to_str().unwrap();
+    let mut ids = Vec::new();
+    for (antigo, novo) in [("um", "UM"), ("dois", "DOIS"), ("três", "TRÊS")] {
+        let saida = Command::cargo_bin("anotadinho-cli")
+            .unwrap()
+            .args(["--vault", vault, "propor", alvo, "--trechos", "-"])
+            .write_stdin(format!("- antigo: {antigo}\n  novo: {novo}\n"))
+            .assert()
+            .success();
+        ids.push(String::from_utf8(saida.get_output().stdout.clone()).unwrap().trim().to_string());
+    }
+    assert!(ids.iter().all(|i| i == &ids[0]), "{ids:?}");
+    Command::cargo_bin("anotadinho-cli")
+        .unwrap()
+        .args(["--vault", vault, "propor", alvo, "--trechos", "-"])
+        .write_stdin("- antigo: nada disso\n  novo: x\n")
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("não achei"));
+    let json = fs::read_to_string(dir.path().join(format!(".anotadinho/propostas/{}.json", ids[0]))).unwrap();
+    assert!(json.contains("UM\\nDOIS\\nTRÊS"), "{json}");
 }

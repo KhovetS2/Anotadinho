@@ -1202,51 +1202,8 @@ mod tests {
 
 // ── propostas de escrita (ciclo 204) ─────────────────────────────────
 
-/// Grava uma proposta pra revisão humana, em vez de escrever a página.
-///
-/// É o que separa "o agente mexeu no meu vault" de "o agente sugeriu e
-/// eu aprovei". A proposta chega já validada — caminho dentro do vault,
-/// estado coerente e embeds conferidos — pra a revisão ser sobre o
-/// CONTEÚDO, não sobre se aquilo sequer é aplicável.
-pub fn handle_propor(
-    vault_path: String,
-    proposta: anotadinho_core::proposta::Proposta,
-) -> Result<String, String> {
-    let raiz = std::path::Path::new(&vault_path);
-    // As permissões do vault decidem ANTES da revisão (ciclo 405): o que
-    // está fora do alcance do agente não chega nem a virar proposta.
-    let permissoes = handle_ler_permissoes(vault_path.clone())?;
-    if !permissoes.pode_propor(&proposta.alvo) {
-        return Err(permissoes.motivo(&proposta.alvo));
-    }
-    let existe = raiz.join(&proposta.alvo).exists();
-    // Mover precisa de dois estados do disco (ciclo 438): quem sai tem
-    // que existir agora, senão a proposta nasce impossível.
-    let existe_origem = proposta
-        .origem
-        .as_deref()
-        .map(|o| raiz.join(o).exists())
-        .unwrap_or(false);
-    if let Some(r) = proposta.validar_com_origem(existe, existe_origem) {
-        return Err(r.mensagem());
-    }
-    let pasta = raiz.join(anotadinho_core::proposta::PASTA);
-    std::fs::create_dir_all(&pasta)
-        .map_err(|e| format!("erro criando {}: {e}", pasta.display()))?;
-    // O id é alvo + segundo: duas propostas da mesma página no mesmo
-    // segundo caíam no mesmo arquivo, e a primeira sumia (ciclo 534).
-    let mut proposta = proposta;
-    let base = proposta.id.clone();
-    let mut n = 1;
-    while raiz.join(proposta.arquivo()).exists() {
-        n += 1;
-        proposta.id = format!("{base}-{n}");
-    }
-    let arquivo = raiz.join(proposta.arquivo());
-    let json = serde_json::to_string_pretty(&proposta).map_err(|e| e.to_string())?;
-    std::fs::write(&arquivo, json).map_err(|e| format!("erro gravando proposta: {e}"))?;
-    Ok(proposta.id)
-}
+mod propor;
+pub use propor::{handle_propor, handle_propor_com, handle_propor_trechos, Proposto};
 
 /// Cria uma página SEM passar por cima de nenhuma (ciclo 534): com o
 /// nome ocupado, vira `-2`, `-3`… Devolve o caminho usado.
@@ -1294,29 +1251,17 @@ pub fn handle_gravar_permissoes(
 }
 
 /// Lista as propostas pendentes, das mais novas pras mais velhas.
+///
+/// Se a página mudou depois da proposta e as duas mudanças convivem, o
+/// conteúdo já vem mesclado (ciclo 537): o diff que a pessoa revisa é o
+/// que vai ser gravado, e não um que desfaz o que ela escreveu no meio.
 pub fn handle_listar_propostas(
     vault_path: String,
 ) -> Result<Vec<anotadinho_core::proposta::Proposta>, String> {
-    let pasta = std::path::Path::new(&vault_path).join(anotadinho_core::proposta::PASTA);
-    if !pasta.exists() {
-        return Ok(Vec::new());
+    let mut out = propor::ler_todas(&vault_path)?;
+    for p in &mut out {
+        propor::rebasear(&vault_path, p);
     }
-    let mut out = Vec::new();
-    let entradas = std::fs::read_dir(&pasta).map_err(|e| e.to_string())?;
-    for e in entradas.flatten() {
-        if e.path().extension().and_then(|x| x.to_str()) != Some("json") {
-            continue;
-        }
-        let Ok(texto) = std::fs::read_to_string(e.path()) else {
-            continue;
-        };
-        // Proposta ilegível é PULADA, não fatal: uma sozinha corrompida
-        // não pode esconder as outras da revisão.
-        if let Ok(p) = serde_json::from_str::<anotadinho_core::proposta::Proposta>(&texto) {
-            out.push(p);
-        }
-    }
-    out.sort_by(|a, b| b.quando.cmp(&a.quando));
     Ok(out)
 }
 
@@ -1361,15 +1306,18 @@ pub fn handle_aplicar_proposta(vault_path: String, id: String) -> Result<String,
         vault
             .write_page(&proposta.alvo, &proposta.conteudo)
             .map_err(|e| e.to_string())?;
-        let _ = std::fs::remove_file(&arquivo);
+        propor::apagar(&vault_path, &id);
         return Ok(proposta.alvo);
+    }
+    if !propor::rebasear(&vault_path, &mut proposta) {
+        return Err(propor::PAGINA_MUDOU.to_string());
     }
     renumerar_se_ocupado(&vault_path, &mut proposta, &mut Vec::new());
     let vault = VaultIo::open(&vault_path);
     vault
         .write_page(&proposta.alvo, &proposta.conteudo)
         .map_err(|e| e.to_string())?;
-    let _ = std::fs::remove_file(&arquivo);
+    propor::apagar(&vault_path, &id);
     Ok(proposta.alvo)
 }
 
@@ -1403,7 +1351,7 @@ pub fn handle_aplicar_proposta_parcial(
     vault
         .write_page(&proposta.alvo, &conteudo)
         .map_err(|e| e.to_string())?;
-    let _ = std::fs::remove_file(&arquivo);
+    propor::apagar(&vault_path, &id);
     Ok(proposta.alvo)
 }
 
@@ -1421,7 +1369,7 @@ pub fn handle_aplicar_proposta_parcial(
 /// Devolve os alvos gravados, na ordem.
 pub fn handle_aplicar_lote(vault_path: String, lote: String) -> Result<Vec<String>, String> {
     let raiz = std::path::Path::new(&vault_path);
-    let todas = handle_listar_propostas(vault_path.clone())?;
+    let todas = propor::ler_todas(&vault_path)?;
     let mut do_lote: Vec<anotadinho_core::proposta::Proposta> =
         todas.into_iter().filter(|p| p.lote.as_deref() == Some(lote.as_str())).collect();
     if do_lote.is_empty() {
@@ -1436,6 +1384,11 @@ pub fn handle_aplicar_lote(vault_path: String, lote: String) -> Result<Vec<Strin
         }
         if !permissoes.pode_propor(&p.alvo) {
             return Err(permissoes.motivo(&p.alvo));
+        }
+    }
+    for p in &mut do_lote {
+        if !propor::rebasear(&vault_path, p) {
+            return Err(format!("{}: {}", p.alvo, propor::PAGINA_MUDOU));
         }
     }
     let mut escolhidos = Vec::new();
@@ -1468,7 +1421,7 @@ pub fn handle_aplicar_lote(vault_path: String, lote: String) -> Result<Vec<Strin
     }
     // Só depois de tudo gravado as propostas saem da fila.
     for p in &do_lote {
-        let _ = std::fs::remove_file(raiz.join(format!("{}/{}.json", anotadinho_core::proposta::PASTA, p.id)));
+        propor::apagar(&vault_path, &p.id);
     }
     Ok(gravados)
 }
@@ -1479,7 +1432,7 @@ pub fn handle_recusar_lote(vault_path: String, lote: String) -> Result<usize, St
     let todas = handle_listar_propostas(vault_path.clone())?;
     let mut quantas = 0;
     for p in todas.iter().filter(|p| p.lote.as_deref() == Some(lote.as_str())) {
-        if std::fs::remove_file(raiz.join(format!("{}/{}.json", anotadinho_core::proposta::PASTA, p.id))).is_ok() {
+        if propor::apagar(&vault_path, &p.id) {
             quantas += 1;
         }
     }
@@ -1716,9 +1669,9 @@ pub fn handle_listar_decisoes(
 
 /// Descarta uma proposta sem aplicar.
 pub fn handle_recusar_proposta(vault_path: String, id: String) -> Result<(), String> {
-    let arquivo = std::path::Path::new(&vault_path)
-        .join(format!("{}/{id}.json", anotadinho_core::proposta::PASTA));
-    std::fs::remove_file(&arquivo).map_err(|_| format!("proposta {id} não existe"))?;
+    if !propor::apagar(&vault_path, &id) {
+        return Err(format!("proposta {id} não existe"));
+    }
     Ok(())
 }
 

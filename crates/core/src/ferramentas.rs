@@ -33,6 +33,9 @@ pub enum Tipo {
     Texto,
     Inteiro,
     ListaDeTexto,
+    SimNao,
+    /// Lista de `{antigo, novo}` (ciclo 537).
+    ListaDeTrocas,
 }
 
 impl Tipo {
@@ -40,7 +43,8 @@ impl Tipo {
         match self {
             Self::Texto => "string",
             Self::Inteiro => "integer",
-            Self::ListaDeTexto => "array",
+            Self::ListaDeTexto | Self::ListaDeTrocas => "array",
+            Self::SimNao => "boolean",
         }
     }
 
@@ -50,6 +54,8 @@ impl Tipo {
             Self::Texto => "texto",
             Self::Inteiro => "número",
             Self::ListaDeTexto => "lista de textos",
+            Self::SimNao => "sim ou não",
+            Self::ListaDeTrocas => "lista de trocas",
         }
     }
 }
@@ -84,6 +90,16 @@ impl Ferramenta {
             campo.insert("type".into(), json!(p.tipo.nome_json()));
             if p.tipo == Tipo::ListaDeTexto {
                 campo.insert("items".into(), json!({ "type": "string" }));
+            }
+            if p.tipo == Tipo::ListaDeTrocas {
+                campo.insert(
+                    "items".into(),
+                    json!({
+                        "type": "object",
+                        "properties": { "antigo": { "type": "string" }, "novo": { "type": "string" } },
+                        "required": ["novo"],
+                    }),
+                );
             }
             if !p.descricao.is_empty() {
                 campo.insert("description".into(), json!(p.descricao));
@@ -174,15 +190,27 @@ pub const CONTRATO: &[Ferramenta] = &[
     },
     Ferramenta {
         nome: "propor",
-        descricao: "PROPÕE uma escrita pra revisão humana. Não grava a página: a mudança só é aplicada depois que a pessoa vê o diff e aprova. Esta é a única forma de escrever.",
+        descricao: "PROPÕE uma escrita pra revisão humana. Não grava a página: a mudança só é aplicada depois que a pessoa vê o diff e aprova. Em página que existe, mande `trechos` (só o que muda), todos os da mesma página numa chamada; `conteudo` é pra página nova ou reescrita inteira. Chamadas pra mesma página se somam numa proposta só.",
         escreve: true,
         parametros: &[
             P_PATH,
             Parametro {
                 nome: "conteudo",
                 tipo: Tipo::Texto,
-                descricao: "Markdown completo da página",
-                obrigatorio: true,
+                descricao: "Markdown completo da página. Mande `conteudo` OU `trechos`",
+                obrigatorio: false,
+            },
+            Parametro {
+                nome: "trechos",
+                tipo: Tipo::ListaDeTrocas,
+                descricao: "Trocas em ordem: `antigo` é copiado exato da página e tem que aparecer uma vez só; `novo` entra no lugar. `antigo` vazio acrescenta no fim",
+                obrigatorio: false,
+            },
+            Parametro {
+                nome: "refazer",
+                tipo: Tipo::SimNao,
+                descricao: "Com `conteudo`: substitui a proposta pendente desta página em vez de somar a ela",
+                obrigatorio: false,
             },
             Parametro {
                 nome: "motivo",
@@ -321,6 +349,8 @@ pub fn como_agir(vault: &str) -> String {
         "O vault está em {vault}. Pra LER e PROPOR, use o servidor MCP do Anotadinho (se estiver ligado) ou o CLI dele: `anotadinho-cli --vault {vault} <comando>`.\n\n"
     ));
     t.push_str("Você NÃO escreve página: a única escrita é propor, e o que você propõe só entra depois que a pessoa revisa o diff e aprova.\n\n");
+    // Ciclo 537: três propostas de página inteira se apagavam.
+    t.push_str("Em página que já existe, proponha só os trechos que mudam (`trechos` no MCP; `propor <pagina> --trechos <arquivo>` no CLI, uma lista YAML de `antigo` e `novo`), todos os da mesma página de uma vez. Pedidos pra mesma página se somam numa proposta só.\n\n");
     // Projetos (ciclo 471): sem isto, "monte este projeto" virava páginas
     // escritas na mão com o frontmatter adivinhado.
     t.push_str("Pra montar a base de um projeto (projeto, arquitetura, sprints, tarefas), não escreva as páginas na mão: chame `ver_projeto()` pra ver o modelo de plano e depois `propor_plano_de_projeto` — ou, pelo CLI, `projeto modelo-de-plano` e `projeto montar --file`.\n\n");
@@ -378,7 +408,9 @@ mod testes {
         let e = propor.esquema();
         assert_eq!(e["type"], "object");
         assert_eq!(e["properties"]["conteudo"]["type"], "string");
-        assert_eq!(e["required"], json!(["path", "conteudo"]));
+        assert_eq!(e["required"], json!(["path"]));
+        assert_eq!(e["properties"]["trechos"]["items"]["required"], json!(["novo"]));
+        assert_eq!(e["properties"]["refazer"]["type"], "boolean");
         // Opcional não entra em `required`.
         assert!(!e["required"].as_array().unwrap().iter().any(|v| v == "motivo"));
         // Lista vira array com itens de texto.
@@ -392,10 +424,10 @@ mod testes {
 
     #[test]
     fn a_assinatura_e_o_texto_servem_pra_prompt() {
-        assert_eq!(por_nome("propor").unwrap().assinatura(), "propor(path, conteudo, [motivo], [lote])");
+        assert_eq!(por_nome("propor").unwrap().assinatura(), "propor(path, [conteudo], [trechos], [refazer], [motivo], [lote])");
         assert_eq!(por_nome("listar_paginas").unwrap().assinatura(), "listar_paginas()");
         let texto = em_texto();
-        assert!(texto.contains("propor(path, conteudo, [motivo], [lote]) [escreve, passa por revisão]"));
+        assert!(texto.contains("propor(path, [conteudo], [trechos], [refazer], [motivo], [lote]) [escreve, passa por revisão]"));
         assert!(texto.contains("ler_pagina(path)"));
         assert!(texto.lines().count() == CONTRATO.len() + 1);
     }
@@ -412,7 +444,7 @@ mod testes {
         assert!(t.contains("anotadinho-cli --vault /home/eu/vault"), "{t}");
         // A regra que protege o vault vai junto, não só a lista.
         assert!(t.contains("só entra depois que a pessoa revisa"), "{t}");
-        assert!(t.contains("propor(path, conteudo, [motivo], [lote])"), "{t}");
+        assert!(t.contains("propor(path, [conteudo], [trechos], [refazer], [motivo], [lote])"), "{t}");
         // Curto: instrução longa compete com a pergunta.
         assert!(t.lines().count() < 25, "{} linhas", t.lines().count());
     }

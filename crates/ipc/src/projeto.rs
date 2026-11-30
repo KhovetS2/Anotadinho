@@ -588,6 +588,17 @@ pub fn handle_propor_tarefas(
     Ok(ids)
 }
 
+/// O que a página VAI ser: a proposta pendente mais nova pra ela. Quem
+/// acrescenta parte daqui, e propõe com `refazer`.
+pub(crate) fn conteudo_pendente(vault_path: &str, alvo: &str) -> Option<String> {
+    crate::handle_listar_propostas(vault_path.to_string())
+        .ok()?
+        .into_iter()
+        .filter(|p| p.alvo == alvo && p.lote.is_none())
+        .max_by(|a, b| a.quando.cmp(&b.quando).then(a.id.cmp(&b.id)))
+        .map(|p| p.conteudo)
+}
+
 /// "Atualizar arquitetura" (ciclo 460): a resposta entra como seção nova
 /// no fim de `arquitetura.md`, por proposta.
 ///
@@ -603,9 +614,10 @@ pub fn handle_propor_arquitetura(
     let caminho = projeto::caminho_da_arquitetura(&slug);
     let atual = handle_read_page(vault_path.clone(), caminho.clone())
         .map_err(|_| format!("não existe {caminho}"))?;
+    let atual = conteudo_pendente(&vault_path, &caminho).unwrap_or(atual);
     let novo = format!("{}\n\n## Da conversa — {quando}\n\n{}\n", atual.trim_end(), texto.trim());
     let p = proposta_nova(&vault_path, "conversa", caminho, novo, "arquitetura vinda da conversa".to_string(), quando, None);
-    crate::handle_propor(vault_path, p)
+    crate::handle_propor_com(vault_path, p, true).map(|p| p.id)
 }
 
 /// Reserva uma tarefa e monta o que o agente recebe.
@@ -1633,11 +1645,16 @@ mod testes {
         let b = crate::handle_criar_pagina_nova(v.clone(), "pages/conversas/c.md".into(), "segunda\n".into()).unwrap();
         assert_eq!((a.as_str(), b.as_str()), ("pages/conversas/c.md", "pages/conversas/c-2.md"));
         assert!(handle_read_page(v.clone(), a).unwrap().contains("primeira"));
-        for texto in ["um\n", "dois\n"] {
+        // Desde o 537 a segunda não vira outra proposta do mesmo arquivo:
+        // é recusada com a primeira intacta.
+        let propor = |texto: &str| {
             let p = proposta_nova(&v, "mcp", "pages/x.md".into(), texto.into(), String::new(), AGORA.into(), None);
-            crate::handle_propor(v.clone(), p).unwrap();
-        }
-        assert_eq!(crate::handle_listar_propostas(v).unwrap().len(), 2);
+            crate::handle_propor(v.clone(), p)
+        };
+        propor("um\n").unwrap();
+        assert!(propor("dois\n").is_err());
+        let fila = crate::handle_listar_propostas(v).unwrap();
+        assert_eq!((fila.len(), fila[0].conteudo.as_str()), (1, "um\n"));
     }
 
     #[test]
