@@ -334,6 +334,9 @@ pub struct Preferencias {
     /// O último vault aberto (ciclo 372): sem `--vault`, é ele.
     #[serde(default)]
     pub ultimo_vault: Option<String>,
+    /// Os vaults abertos antes (ciclo 535), pra tela de escolha.
+    #[serde(default)]
+    pub vaults_recentes: Vec<String>,
     /// Grava a cada edição (ciclo 375); desligado, só no `Ctrl+S`.
     #[serde(default = "verdadeiro")]
     pub salvar_automatico: bool,
@@ -375,7 +378,7 @@ fn verdadeiro() -> bool {
 
 impl Default for Preferencias {
     fn default() -> Self {
-        Self { tema: tema_padrao(), sidebar: true, agente: None, destaque: String::new(), botoes: botoes_padrao(), teclas_vim: Default::default(), teclas_globais: Default::default(), inicio: Default::default(), agentes: Vec::new(), ultimo_vault: None, salvar_automatico: true, modo_vim: true, limite_de_agentes: limite_padrao(), teto_de_contexto: teto_padrao() }
+        Self { tema: tema_padrao(), sidebar: true, agente: None, destaque: String::new(), botoes: botoes_padrao(), teclas_vim: Default::default(), teclas_globais: Default::default(), inicio: Default::default(), agentes: Vec::new(), ultimo_vault: None, vaults_recentes: Vec::new(), salvar_automatico: true, modo_vim: true, limite_de_agentes: limite_padrao(), teto_de_contexto: teto_padrao() }
     }
 }
 

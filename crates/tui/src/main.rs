@@ -10,6 +10,7 @@ use anotadinho_ipc::{
 use anotadinho_tui::app::especiais::{self, TipoEspecial};
 use anotadinho_tui::app::{Pedido, Preferencias};
 use anotadinho_tui::app::{self, Estado};
+use anotadinho_tui::escolha_de_vault::{self, Pedido as PedidoDeVault, TelaDeVault};
 use anotadinho_tui::sistema;
 use clap::Parser;
 use crossterm::event::{self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseEventKind};
@@ -26,7 +27,8 @@ use std::io::{self, IsTerminal};
     about = "O Anotadinho num terminal — só leitura por enquanto"
 )]
 struct Cli {
-    /// Path do vault. Sem ele, reabre o último (ciclo 372), como a janela.
+    /// Path do vault. Sem ele, reabre o último (ciclo 372), como a janela;
+    /// sem um último, mostra a tela de escolha (ciclo 535).
     #[arg(long)]
     vault: Option<String>,
 
@@ -2164,7 +2166,8 @@ fn montar_estado(vault: &str, recem_criado: bool, mut preferencias: Preferencias
         return Err(format!("o vault {vault} não tem páginas"));
     }
     let vault_absoluto = std::fs::canonicalize(vault).map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| vault.to_string());
-    if preferencias.ultimo_vault.as_deref() != Some(vault_absoluto.as_str()) {
+    if preferencias.ultimo_vault.as_deref() != Some(vault_absoluto.as_str()) || preferencias.vaults_recentes.first() != Some(&vault_absoluto) {
+        escolha_de_vault::lembrar(&mut preferencias.vaults_recentes, &vault_absoluto);
         preferencias.ultimo_vault = Some(vault_absoluto);
         let _ = gravar_preferencias(&preferencias);
     }
@@ -2201,24 +2204,127 @@ fn montar_estado(vault: &str, recem_criado: bool, mut preferencias: Preferencias
     Ok(estado)
 }
 
+fn tem_paginas(vault: &str) -> bool {
+    std::path::Path::new(vault).is_dir() && handle_list_pages(vault.to_string()).is_ok_and(|p| !p.is_empty())
+}
+
+fn preparar_vault(vault: &str) -> Result<(), String> {
+    let hoje = agora_local().split(' ').next().unwrap_or("").to_string();
+    let criados = anotadinho_ipc::handle_criar_vault(vault.to_string(), hoje)?;
+    eprintln!("vault preparado: {} arquivo(s) criado(s)", criados.len());
+    Ok(())
+}
+
+/// As pastas dentro de `pai`, pro Tab completar.
+fn subpastas(pai: &str) -> Vec<String> {
+    let real = sistema::expandir_til(pai, sistema::ambiente, cfg!(windows));
+    let mut nomes: Vec<String> = std::fs::read_dir(real)
+        .map(|it| it.flatten().filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().to_string()).collect())
+        .unwrap_or_default();
+    nomes.sort();
+    nomes
+}
+
+/// A tela de escolha, em tela cheia, até abrir um vault ou desistir.
+/// `Some((pasta, recém-criado))`.
+fn escolher_vault(preferencias: &Preferencias) -> Result<Option<(String, bool)>, String> {
+    let tema = anotadinho_tui::tema::Tema::novo(&preferencias.tema);
+    let recentes: Vec<String> = preferencias
+        .vaults_recentes
+        .iter()
+        .chain(preferencias.ultimo_vault.iter())
+        .filter(|v| tem_paginas(v))
+        .fold(Vec::new(), |mut l, v| {
+            if !l.contains(v) {
+                l.push(v.clone());
+            }
+            l
+        });
+    let mut tela = TelaDeVault::nova(recentes);
+
+    enable_raw_mode().map_err(|e| e.to_string())?;
+    let mut saida = io::stdout();
+    execute!(saida, EnterAlternateScreen, EnableBracketedPaste).map_err(|e| e.to_string())?;
+    let mut term = Terminal::new(CrosstermBackend::new(saida)).map_err(|e| e.to_string())?;
+
+    let resultado = loop {
+        if let Err(e) = term.draw(|f| escolha_de_vault::desenhar(f, &tela, &tema)) {
+            break Err(e.to_string());
+        }
+        let pedido = match event::read() {
+            Ok(Event::Key(k)) if k.kind == KeyEventKind::Press => nome_da_tecla(&k)
+                .and_then(|nome| tela.tecla(&nome, |c| escolha_de_vault::completar_caminho(c, subpastas))),
+            Ok(Event::Paste(texto)) => {
+                tela.colar(&texto);
+                None
+            }
+            Ok(_) => None,
+            Err(e) => break Err(e.to_string()),
+        };
+        let real = |c: &str| sistema::expandir_til(c, sistema::ambiente, cfg!(windows));
+        match pedido {
+            None => {}
+            Some(PedidoDeVault::Sair) => break Ok(None),
+            Some(PedidoDeVault::Abrir(c)) => {
+                let pasta = real(&c);
+                if tem_paginas(&pasta) {
+                    break Ok(Some((pasta, false)));
+                }
+                tela.erro = Some(format!("{c} não é uma pasta com notas — use \"Criar vault novo\""));
+            }
+            Some(PedidoDeVault::Criar(c)) => {
+                let pasta = real(&c);
+                let hoje = agora_local().split(' ').next().unwrap_or("").to_string();
+                // Pasta que já tem notas só é aberta: criar não sobrescreve,
+                // mas semearia arquivos no meio do vault de alguém.
+                if tem_paginas(&pasta) {
+                    break Ok(Some((pasta, false)));
+                }
+                match anotadinho_ipc::handle_criar_vault(pasta.clone(), hoje) {
+                    Ok(_) => break Ok(Some((pasta, true))),
+                    Err(e) => tela.erro = Some(format!("não criou: {e}")),
+                }
+            }
+        }
+    };
+
+    disable_raw_mode().map_err(|e| e.to_string())?;
+    execute!(term.backend_mut(), DisableBracketedPaste, LeaveAlternateScreen).map_err(|e| e.to_string())?;
+    term.show_cursor().map_err(|e| e.to_string())?;
+    resultado
+}
+
 fn main() -> Result<(), String> {
     let cli = Cli::parse();
     let mut preferencias = ler_preferencias();
-    let Some(vault) = cli.vault.clone().or_else(|| preferencias.ultimo_vault.clone()) else {
-        return Err("diga qual vault abrir: anotadinho-tui --vault <pasta> (com --criar pra começar um do zero)".into());
-    };
-    // Pasta vazia ou nova: o "Criar vault novo" da janela (ciclo 372).
-    let vazio = handle_list_pages(vault.clone()).map(|p| p.is_empty()).unwrap_or(true);
-    if vazio {
-        let criar = cli.criar || perguntar_no_terminal(&format!(
-            "{vault} ainda não é um vault com páginas. Preparar aqui um vault novo (estrutura, templates, padrões e o guia)? [s/N] "
-        ));
-        if !criar {
-            return Err(format!("o vault {vault} não tem páginas"));
+    // Sem `--vault` e sem um último que ainda exista, a pessoa escolhe na
+    // tela (ciclo 535) em vez de ter que voltar pra linha de comando.
+    let conhecido = cli.vault.clone().or_else(|| preferencias.ultimo_vault.clone().filter(|v| tem_paginas(v)));
+    let (vault, vazio) = match conhecido {
+        Some(vault) => {
+            // Pasta vazia ou nova: o "Criar vault novo" da janela (ciclo 372).
+            let vazio = !tem_paginas(&vault);
+            if vazio {
+                let criar = cli.criar || perguntar_no_terminal(&format!(
+                    "{vault} ainda não é um vault com páginas. Preparar aqui um vault novo (estrutura, templates, padrões e o guia)? [s/N] "
+                ));
+                if !criar {
+                    return Err(format!("o vault {vault} não tem páginas"));
+                }
+                preparar_vault(&vault)?;
+            }
+            (vault, vazio)
         }
-        let criados = anotadinho_ipc::handle_criar_vault(vault.clone(), agora_local().split(' ').next().unwrap_or("").to_string())?;
-        eprintln!("vault preparado: {} arquivo(s) criado(s)", criados.len());
-    }
+        None => {
+            if !io::stdout().is_terminal() || !io::stdin().is_terminal() {
+                return Err("diga qual vault abrir: anotadinho-tui --vault <pasta> (com --criar pra começar um do zero)".into());
+            }
+            match escolher_vault(&preferencias)? {
+                Some(escolhido) => escolhido,
+                None => return Ok(()),
+            }
+        }
+    };
     if let Some(tema) = &cli.tema {
         if !anotadinho_tui::tema::TEMAS.contains(&tema.as_str()) {
             return Err(format!(

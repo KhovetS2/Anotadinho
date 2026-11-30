@@ -21,6 +21,7 @@ pub mod codigo;
 pub mod editor_codigo;
 pub mod realce_codigo;
 pub mod componentes;
+pub mod escolha_de_vault;
 pub mod sidebar;
 pub mod sistema;
 pub mod tela;
