@@ -12,11 +12,14 @@
 //! - o campo de mensagem embaixo, com "Enviar" (ou "Parar");
 //! - numa resposta do agente, virar spec, proposta ou execução.
 //!
-//! Teclas: `j`/`k` passam pelas mensagens, `i` (ou `Enter` no campo)
+//! Teclas: `j`/`k` leem a mensagem e passam pra vizinha, `PageDown`/
+//! `PageUp` e a roda rolam o texto, `i` (ou `Enter` no campo)
 //! escreve, `Enter` envia, `Ctrl+J` quebra linha, `Esc` sai do campo,
 //! `Enter` numa resposta abre as ações, `y` copia a mensagem, `Ctrl+X`
 //! interrompe o agente. Anexar, tirar anexo e trocar de agente ficam na
 //! barra de comandos (`:`).
+
+use std::cell::{Cell, RefCell};
 
 use anotadinho_core::conversa::{Autor, Mensagem};
 use anotadinho_core::fluxo::Artefato;
@@ -25,11 +28,13 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 use ratatui::Frame;
+use unicode_width::UnicodeWidthStr;
+
+use super::conversa_texto::{self, tem_tabela};
 
 use super::modais::{AcaoDaEntrada, AcaoDaEscolha, Modal, Pedido};
 use super::{Estado, Foco};
 use crate::componentes::{Campo, Item, Lista};
-use crate::tema::Tema;
 
 /// Quantas mensagens do histórico vão no prompt, como na janela.
 pub const HISTORICO_NO_PROMPT: usize = 12;
@@ -62,6 +67,25 @@ pub struct TelaDeConversa {
     pub erro: Option<String>,
     /// O prompt padrão em uso (ciclo 341).
     pub prompt: Option<PromptAtivo>,
+    /// A primeira linha à vista, quando a pessoa rolou (ciclo 532). `None`
+    /// segue a seleção.
+    pub rolagem: Cell<Option<usize>>,
+    /// O que o último desenho mediu: rolar depende da altura de cada
+    /// mensagem, que só se sabe depois de quebrar o texto na largura.
+    pub medidas: RefCell<Medidas>,
+}
+
+/// As medidas da lista de mensagens, em linhas.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Medidas {
+    /// Onde cada mensagem começa e acaba.
+    pub faixas: Vec<(usize, usize)>,
+    /// Quantas linhas cabem no painel.
+    pub altura: usize,
+    /// Quantas linhas há.
+    pub total: usize,
+    /// A primeira à vista.
+    pub topo: usize,
 }
 
 /// Um prompt padrão aplicado ao campo (ciclo 341), como na janela: o
@@ -123,6 +147,8 @@ impl TelaDeConversa {
             peso: None,
             erro: None,
             prompt: None,
+            rolagem: Cell::new(None),
+            medidas: RefCell::default(),
         })
     }
 
@@ -138,6 +164,11 @@ impl TelaDeConversa {
             self.prompt = velha.prompt.clone();
             if velha.selecionada < velha.mensagens.len() {
                 self.selecionada = velha.selecionada.min(self.mensagens.len());
+            }
+            // Reler o arquivo não pode jogar a leitura pra outro lugar.
+            if velha.mensagens.len() == self.mensagens.len() {
+                self.rolagem = velha.rolagem.clone();
+                self.medidas = velha.medidas.clone();
             }
         }
     }
@@ -183,12 +214,16 @@ pub fn tecla(e: &mut Estado, tecla: &str) -> bool {
         return true;
     }
     match tecla {
-        "j" | "ArrowDown" => c.selecionada = (c.selecionada + 1).min(total),
-        "k" | "ArrowUp" => c.selecionada = c.selecionada.saturating_sub(1),
-        "G" | "End" => c.selecionada = total,
-        "g" | "Home" => c.selecionada = 0,
+        "j" | "ArrowDown" => descer(c),
+        "k" | "ArrowUp" => subir(c),
+        "PageDown" | "PageUp" => {
+            let pagina = c.medidas.borrow().altura.saturating_sub(2).max(1) as isize;
+            rolar_linhas(c, if tecla == "PageDown" { pagina } else { -pagina });
+        }
+        "G" | "End" => selecionar(c, total),
+        "g" | "Home" => selecionar(c, 0),
         "i" | "a" | "A" | "o" => {
-            c.selecionada = total;
+            selecionar(c, total);
             c.escrevendo = !rodando;
             if rodando {
                 e.aviso = Some("o agente está trabalhando — Ctrl+X interrompe".into());
@@ -250,6 +285,63 @@ pub fn tecla(e: &mut Estado, tecla: &str) -> bool {
     true
 }
 
+/// Muda a seleção e volta a rolagem a seguir ela.
+fn selecionar(c: &mut TelaDeConversa, i: usize) {
+    c.selecionada = i;
+    c.rolagem.set(None);
+}
+
+/// Quantas linhas o `j`/`k` anda dentro de uma mensagem.
+const PASSO: usize = 3;
+
+/// `j`: enquanto a mensagem selecionada continua pra baixo, lê; no fim
+/// dela, passa pra seguinte. Antes pulava direto, e o resto de uma
+/// resposta longa não tinha como ser visto.
+fn descer(c: &mut TelaDeConversa) {
+    let m = c.medidas.borrow().clone();
+    match m.faixas.get(c.selecionada) {
+        Some(&(_, fim)) if fim > m.topo + m.altura => {
+            ir_para(c, (m.topo + PASSO).min(fim - m.altura));
+        }
+        _ => selecionar(c, (c.selecionada + 1).min(c.mensagens.len())),
+    }
+}
+
+/// `k`, o caminho de volta.
+fn subir(c: &mut TelaDeConversa) {
+    let m = c.medidas.borrow().clone();
+    match m.faixas.get(c.selecionada) {
+        Some(&(inicio, _)) if inicio < m.topo => ir_para(c, m.topo.saturating_sub(PASSO).max(inicio)),
+        _ => selecionar(c, c.selecionada.saturating_sub(1)),
+    }
+}
+
+/// Fixa a primeira linha à vista. Atualiza a medida na hora, pra várias
+/// teclas entre dois desenhos não contarem do mesmo lugar.
+fn ir_para(c: &mut TelaDeConversa, topo: usize) {
+    c.rolagem.set(Some(topo));
+    c.medidas.borrow_mut().topo = topo;
+}
+
+/// Rola o texto sem depender da seleção, que acompanha o que está no alto.
+pub fn rolar_linhas(c: &mut TelaDeConversa, delta: isize) {
+    let m = c.medidas.borrow().clone();
+    let maximo = m.total.saturating_sub(m.altura);
+    if maximo == 0 {
+        return;
+    }
+    let topo = m.topo.saturating_add_signed(delta).min(maximo);
+    // No fim, volta a seguir o fim: a resposta que está chegando continua
+    // aparecendo.
+    if topo == maximo && delta > 0 {
+        selecionar(c, c.mensagens.len());
+        c.medidas.borrow_mut().topo = topo;
+        return;
+    }
+    ir_para(c, topo);
+    c.selecionada = m.faixas.iter().position(|&(_, fim)| fim > topo).unwrap_or(c.mensagens.len());
+}
+
 fn enviar(e: &mut Estado) {
     let Some(c) = e.conversa.as_mut() else { return };
     let pergunta = c.rascunho.texto.trim().to_string();
@@ -273,7 +365,7 @@ fn enviar(e: &mut Estado) {
     c.rascunho = Campo::default();
     c.escrevendo = false;
     c.erro = None;
-    c.selecionada = c.mensagens.len() + 1;
+    selecionar(c, c.mensagens.len() + 1);
     let (path, anexos) = (c.path.clone(), c.anexos.clone());
     e.pedidos.push(Pedido::EnviarNaConversa { path, pergunta, anexos });
 }
@@ -323,7 +415,7 @@ pub fn acao_na_resposta(e: &mut Estado, indice: usize, chave: &str) {
 pub fn escrever_no_campo(e: &mut Estado, texto: &str) {
     if let Some(c) = e.conversa.as_mut() {
         c.rascunho = Campo::com(texto);
-        c.selecionada = c.mensagens.len();
+        selecionar(c, c.mensagens.len());
         c.prompt = None;
         e.foco = Foco::Conteudo;
     }
@@ -519,7 +611,7 @@ pub fn aplicar_prompt(e: &mut Estado, path: &str, conteudo: &str) {
     c.anexos = anexos.clone();
     c.rascunho = Campo::com(exibido);
     c.erro = None;
-    c.selecionada = c.mensagens.len();
+    selecionar(c, c.mensagens.len());
     let sem_variaveis = molde.variaveis.is_empty();
     c.prompt = Some(PromptAtivo { path: path.to_string(), titulo, molde, valores, rascunho_antes: base });
     let conversa = c.path.clone();
@@ -555,24 +647,6 @@ pub fn preencher_variavel(e: &mut Estado, nome: &str, valor: &str) {
 // Desenho
 // ---------------------------------------------------------------------
 
-/// As linhas do corpo de uma mensagem: o markdown dela desenhado como a
-/// página, quebrado na largura.
-pub(super) fn corpo_da_mensagem(texto: &str, tema: &Tema, largura: usize) -> Vec<Line<'static>> {
-    let arvore = anotadinho_core::analise::analisar(texto);
-    let linhas = crate::tela::linhas(&arvore);
-    let mut fora = Vec::new();
-    for l in &linhas {
-        if matches!(l.tipo, anotadinho_core::unidade::Tipo::Lista | anotadinho_core::unidade::Tipo::ListaOrdenada) {
-            continue;
-        }
-        let linha = super::linha_estilizada(l, false, false, tema, largura);
-        let marca = l.marca.clone();
-        let recuo = 2 * l.nivel + if marca.trim().is_empty() { 0 } else { marca.chars().count() + 1 };
-        fora.extend(super::quebrar_texto(linha, largura, recuo));
-    }
-    fora
-}
-
 /// Pinta de `fundo` o que não tem fundo e completa até `largura`.
 fn com_fundo(linha: Line<'static>, largura: usize, fundo: Color) -> Vec<Span<'static>> {
     let mut usado = 0;
@@ -580,7 +654,7 @@ fn com_fundo(linha: Line<'static>, largura: usize, fundo: Color) -> Vec<Span<'st
         .spans
         .into_iter()
         .map(|s| {
-            usado += s.content.chars().count();
+            usado += s.content.width();
             let estilo = if s.style.bg.is_none() { s.style.bg(fundo) } else { s.style };
             Span::styled(s.content, estilo)
         })
@@ -606,9 +680,9 @@ pub fn desenhar(f: &mut Frame, e: &Estado, area: Rect) {
         borda = borda.title_bottom(Line::from(Span::styled(format!(" {aviso} "), t.estilo(crate::tema::Realce::BadgeAtencao))));
     }
     let dentro = borda.inner(area);
-    f.render_widget(borda, area);
     let w = dentro.width as usize;
     if w < 20 || dentro.height < 8 {
+        f.render_widget(borda, area);
         return;
     }
     let apagado = Style::default().fg(t.var("text-muted"));
@@ -752,13 +826,17 @@ pub fn desenhar(f: &mut Frame, e: &Estado, area: Rect) {
     if c.mensagens.is_empty() {
         msgs.push(Line::from(Span::styled(" Pergunte algo, peça uma spec, ou mande analisar a página aberta.", apagado)));
     }
+    let mut faixas: Vec<(usize, usize)> = Vec::new();
     for (i, m) in c.mensagens.iter().enumerate() {
+        let inicio = msgs.len();
         let aceso = no_foco && i == c.selecionada && !c.escrevendo;
         let (fundo, deslocamento) = match m.autor {
             Autor::Voce => (crate::tema::misturar(t.var("accent-blue"), t.var("bg-base"), 0.14), w.saturating_sub(box_w + 1)),
             Autor::Agente => (t.var("bg-surface"), 1),
         };
         let lado = Style::default().fg(if aceso { t.var("accent-blue") } else { fundo });
+        // Tabela precisa de largura: a resposta com uma ocupa o painel.
+        let box_w = if m.autor == Autor::Agente && tem_tabela(&m.texto) { w.saturating_sub(2) } else { box_w };
         let dentro_w = box_w.saturating_sub(4);
         let mut corpo: Vec<Line<'static>> = vec![Line::from(vec![
             Span::styled(
@@ -767,7 +845,7 @@ pub fn desenhar(f: &mut Frame, e: &Estado, area: Rect) {
             ),
             Span::styled(format!("  {}", m.quando), apagado),
         ])];
-        corpo.extend(corpo_da_mensagem(&m.texto, t, dentro_w));
+        corpo.extend(conversa_texto::corpo(&m.texto, t, dentro_w));
         if m.autor == Autor::Agente && aceso {
             corpo.push(Line::from(Span::styled("↵ virar spec · proposta · execução   y copiar", Style::default().fg(t.var("accent-blue")))));
         }
@@ -792,6 +870,7 @@ pub fn desenhar(f: &mut Frame, e: &Estado, area: Rect) {
         if i == c.selecionada {
             fim_da_selecionada = msgs.len();
         }
+        faixas.push((inicio, msgs.len()));
     }
     if let Some(posicao) = c.na_fila.filter(|_| c.trabalho.is_none()) {
         // Esperando vaga (ciclo 408): a pergunta ainda não foi pro
@@ -832,13 +911,23 @@ pub fn desenhar(f: &mut Frame, e: &Estado, area: Rect) {
     }
     // Com o campo (ou o fim) selecionado, a lista cola no fim; senão a
     // mensagem selecionada fica à vista, pelo começo dela.
-    let topo_msgs = if c.selecionada >= c.mensagens.len() {
+    let maximo = msgs.len().saturating_sub(altura_msgs);
+    let seguindo = if c.selecionada >= c.mensagens.len() {
         msgs.len().saturating_sub(altura_msgs)
     } else if fim_da_selecionada - inicio_da_selecionada > altura_msgs {
         inicio_da_selecionada
     } else {
         fim_da_selecionada.saturating_sub(altura_msgs).min(inicio_da_selecionada)
     };
+    let topo_msgs = c.rolagem.get().map_or(seguindo, |r| r.min(maximo));
+    let abaixo = msgs.len().saturating_sub(topo_msgs + altura_msgs);
+    *c.medidas.borrow_mut() = Medidas { faixas, altura: altura_msgs, total: msgs.len(), topo: topo_msgs };
+    // O que ficou fora da vista, na borda.
+    if topo_msgs > 0 || abaixo > 0 {
+        let onde = format!(" ↑ {topo_msgs} acima · ↓ {abaixo} abaixo · PgUp PgDn ");
+        borda = borda.title_bottom(Line::from(Span::styled(onde, apagado)).right_aligned());
+    }
+    f.render_widget(borda, area);
     let mut todas = topo;
     let pedaco: Vec<Line<'static>> = msgs.into_iter().skip(topo_msgs).take(altura_msgs).collect();
     let vazio = altura_msgs.saturating_sub(pedaco.len());

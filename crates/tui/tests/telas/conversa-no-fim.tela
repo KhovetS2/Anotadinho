@@ -4,21 +4,18 @@
 │                              ││  imagens-coladas-e-arrastadas ×   escrita-no-vault ×                                                                         │
 │                              ││  ▭ trabalha na raiz do projeto   + pasta                                                                                     │
 │                              ││──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
-│                              ││ ▐ Hoje, o fluxo de /imagem funciona assim:                                                   ▌                               │
-│                              ││ ▐   1. A pessoa digita /imagem no editor e escolhe Imagem — URL ou arquivo de imagem.        ▌                               │
-│                              ││ ▐   2. O texto do comando é removido.                                                        ▌                               │
-│                              ││ ▐   3. Abre-se um campo pedindo “Caminho da imagem ou URL”.                                  ▌                               │
-│                              ││ ▐   4. Se for uma URL iniciada por http, o editor insere diretamente um <img> apontando      ▌                               │
-│                              ││ ▐      para ela. A imagem não é copiada para o vault.                                        ▌                               │
 │                              ││ ▐   5. Se for um caminho local, o backend copia o arquivo para assets/ preservando o nome    ▌                               │
 │                              ││ ▐      original.                                                                             ▌                               │
 │                              ││ ▐   6. Após a cópia, o frontend insere a imagem no cursor com insert_element_at_cursor.      ▌                               │
 │                              ││ ▐   7. O DOM é convertido novamente em markdown, o documento é marcado como editado e        ▌                               │
 │                              ││ ▐      depois segue o salvamento normal da nota.                                             ▌                               │
+│                              ││ ▐                                                                                            ▌                               │
 │                              ││ ▐ Portanto, /imagem é um fluxo com ação posterior e confirmação manual: o drop abriria o     ▌                               │
 │                              ││ ▐ diálogo e a pessoa ainda teria que fornecer um caminho ou URL. Ele não recebe              ▌                               │
 │                              ││ ▐ automaticamente o arquivo que está sendo arrastado.                                        ▌                               │
+│                              ││ ▐                                                                                            ▌                               │
 │                              ││ ▐ Há ainda diferenças importantes em relação ao comportamento exigido pela spec:             ▌                               │
+│                              ││ ▐                                                                                            ▌                               │
 │                              ││ ▐   - O drop imediato já possui o próprio arquivo e seus bytes; pedir novamente o caminho    ▌                               │
 │                              ││ ▐     seria redundante.                                                                      ▌                               │
 │                              ││ ▐   - O caminho local de /imagem usa copy_to_assets, que atualmente pode sobrescrever um     ▌                               │
@@ -30,13 +27,16 @@
 │                              ││ ▐   - O fluxo aceita uma entrada por vez, enquanto o drop precisa suportar vários arquivos.  ▌                               │
 │                              ││ ▐   - A gravação ocorre assincronamente e a inserção usa a seleção existente quando          ▌                               │
 │                              ││ ▐     termina, o que merece atenção caso o cursor mude nesse intervalo.                      ▌                               │
+│                              ││ ▐                                                                                            ▌                               │
 │                              ││ ▐ Assim, relacionar o drop ao fluxo de /imagem pode significar duas coisas distintas:        ▌                               │
+│                              ││ ▐                                                                                            ▌                               │
 │                              ││ ▐   - Reutilizar a infraestrutura interna: salvar em assets/, inserir pelo mecanismo seguro  ▌                               │
 │                              ││ ▐     do editor, recomputar markdown e marcar como editado. Isso é compatível com a          ▌                               │
 │                              ││ ▐     proposta aprovada.                                                                     ▌                               │
 │                              ││ ▐   - Abrir literalmente o diálogo de /imagem: isso muda o drop para uma operação em duas    ▌                               │
 │                              ││ ▐     etapas e não aproveita diretamente o arquivo arrastado. Também entra em tensão com o   ▌                               │
 │                              ││ ▐     RF1, que descreve salvar e inserir ao arrastar.                                        ▌                               │
+│                              ││ ▐                                                                                            ▌                               │
 │                              ││ ▐ Minha leitura técnica é que “relacionar” pode ser atendido compartilhando a                ▌                               │
 │                              ││ ▐ infraestrutura, sem abrir o diálogo. Porém, como a spec deixou essa experiência            ▌                               │
 │                              ││ ▐ explicitamente em aberto, essa escolha ainda precisa ser feita pela pessoa antes da        ▌                               │
@@ -48,58 +48,58 @@
 │                              ││▐                                                                                                                            ▌│
 │                              ││▝▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▘│
 │                              ││ p ▤ Prompt padrão ⌃   : anexar, trocar agente                                                                     Enviar  ↵  │
-└──────────────────────────────┘└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+└──────────────────────────────┘└──────────────────────────────────────────────────────────────────────────────────────── ↑ 233 acima · ↓ 0 abaixo · PgUp PgDn ┘
 == estilos ==
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 accccddddddddddddddddddddddddddabeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeddfffffffffffffffddddddddddddddddddddddddddddddddddddddddgggggggggggggb
 addddddddddddddddddddddddddddddabdhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhdhhhhhhhhhhhhhhhhhhhhddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
 addddddddddddddddddddddddddddddabdfffffffffffffffffffffffffffffffgggggggggdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
 addddddddddddddddddddddddddddddabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
-addddddddddddddddddddddddddddddabdijkkkkkkkkkkkkkkkkklllllllkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmmkkkkkkkkkkkkkkkklllllllkkkkkkkkkkkkkkkkkkkkknnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnkjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmmkkkkkkkkkkkkkkkkkkkkkkkkknnnnnnnnnnnnnnnnnnnnnnnnnnkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkklllllkkkkkkkkkkjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjjjjkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkklllllllkkkkkkkkkkkkkkkkkkkjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjjjjkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkllllllllllllllllllllllllkjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjjjjkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijkkkkkkkkkklllllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjjjkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmkkkkkkkkkkkkkkkkkkklllllllkkkkkllllllllllllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjjjkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjjjkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkklllllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjjjkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjjjkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkklllllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnkkkkkkkkkkklllllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjjjkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjjjkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjmmnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnooooooonkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjjjkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijjjjjkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjidddddddddddddddddddddddddddddddb
-addddddddddddddddddddddddddddddabdijkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjkkkllllllllllllllllllllllllllllllllllllllllllllllllllllllllmmmmmmmllllllllllllllllllljjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjjllllllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjkkklllllllllllllllllllllllllllllllllllllllllllllllllllllllmmmmmmmmmmmmmmmmmmmmmmmmljjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjkkklllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjjllllllllllllllllllllllllllllllllllllllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijllllllllllmmmmmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijllllllllllllllllllllllllllllllllllllllllllllllllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjkkllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjllllllllllllllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjkklllllllllllllllllllmmmmmmmlllllmmmmmmmmmmmmmmllllllllllllllllllllllllllllllllllllljjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjlllllllllllllllllllllllllllllllllllllllllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjkkllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjllllllllllllllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjkkllllllllllllllllllllllllllllllmmmmmmmllllllllllllllllllllllllllllllllllllllllllllllljjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjlllllllllllllllllllllllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjkkllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjkkllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijlllllllllllllllllllllllllllllllllllllmmmmmmmllllllllllllllllllllllllllllllllllllllljjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjkknnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlllllllllllmmmmmmmllllllllllllllllllllllllllllllljjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjlllllllllllllllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjkknnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnooooooonllllllllllllllllllllllllllllllllllllllllllljjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjllllllllllllllllllllllllllllllllllllllllllllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjjjjjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjjjjjjjidddddddddddddddddddddddddddddddb
+addddddddddddddddddddddddddddddabdijlllllllllllllllllllllllllllllllllllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjidddddddddddddddddddddddddddddddb
 addddddddddddddddddddddddddddddabdppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppdddddddddddddddddddddddddddddddb
 addddddddddddddddddddddddddddddabqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb
-addddddddddddddddddddddddddddddabrmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjrb
+addddddddddddddddddddddddddddddabrkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjrb
 addddddddddddddddddddddddddddddabrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjrb
 addddddddddddddddddddddddddddddabrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjrb
 addddddddddddddddddddddddddddddabqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb
 addddddddddddddddddddddddddddddabggggggggggggggggggggggggggggggggggggggggggggggddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddsssssssssssdb
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbggggggggggggggggggggggggggggggggggggggb
 a = fg #2a303b bg #0b0d11
 b = fg #8689f4 bg #0b0d11
 c = fg - bg #0b0d11 negrito apagado
@@ -110,9 +110,9 @@ g = fg #a9aeba bg #0b0d11
 h = fg #8689f4 bg #1d2033
 i = fg #1e2229 bg #1e2229
 j = fg - bg #1e2229
-k = fg #eaecf2 bg #1e2229
-l = fg #5fc98a bg #1e2229
-m = fg #a9aeba bg #1e2229
+k = fg #a9aeba bg #1e2229
+l = fg #eaecf2 bg #1e2229
+m = fg #5fc98a bg #1e2229
 n = fg #eaecf2 bg #1e2229 negrito
 o = fg #5fc98a bg #1e2229 negrito
 p = fg #1e2229 bg #0b0d11

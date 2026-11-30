@@ -16,6 +16,7 @@ use ratatui::widgets::{Block, Borders, Paragraph};
 use ratatui::Frame;
 
 pub mod conversa;
+pub(crate) mod conversa_texto;
 pub mod especiais;
 pub mod edicao;
 pub mod markdown;
@@ -34,6 +35,7 @@ use edicao::tecla_na_pergunta;
 use crate::sidebar::{self, Item};
 use crate::tela::{self, Linha};
 use crate::tema::{Realce, Tema};
+use unicode_width::UnicodeWidthChar;
 
 /// Qual painel recebe as teclas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1644,10 +1646,10 @@ pub fn rolar(e: &mut Estado, desce: bool, coluna: u16) {
         }
         return;
     }
-    if let Some(c) = e.conversa.as_ref() {
-        if !c.escrevendo {
-            conversa::tecla(e, seta);
-        }
+    // A roda rola o texto, inclusive escrevendo: dá pra reler a resposta
+    // enquanto se responde (ciclo 532).
+    if let Some(c) = e.conversa.as_mut() {
+        conversa::rolar_linhas(c, if desce { 3 } else { -3 });
         return;
     }
     if e.especial.is_some() {
@@ -3214,7 +3216,8 @@ fn quebrar_texto(linha: Line<'_>, largura: usize, recuo: usize) -> Vec<Line<'sta
             quebrar(&mut atual, &mut fora);
             continue;
         }
-        if atual.len() >= largura {
+        let ocupado: usize = atual.iter().map(|(x, _)| x.width().unwrap_or(0)).sum();
+        if ocupado + c.width().unwrap_or(0) > largura {
             // Volta até o último espaço depois do recuo, se houver.
             let corte = atual.iter().rposition(|(x, _)| *x == ' ').filter(|i| *i > recuo);
             match corte {
@@ -7982,6 +7985,98 @@ mod testes {
         let mut e = Estado::novo(paginas(), analisar(""));
         e.abrir_texto("# nota\n", None);
         assert!(e.conversa.is_none());
+    }
+
+    /// Uma resposta mais alta que o painel, com uma tabela colada no
+    /// parágrafo e código recuado (ciclo 532).
+    fn conversa_longa() -> Estado {
+        let passos: String = (1..=60).map(|i| format!("passo número {i}\n\n")).collect();
+        let texto = format!(
+            "---\ntitle: longa\ntype: conversa\n---\n## você · 2026-08-24 19:41\n\nOi\n\n## agente · 2026-08-24 19:42\n\nComparação:\n| Opção | Quando usar | Nota |\n|---|:---:|--:|\n| **Rápida** | quando o prazo é curto e o risco de retrabalho é aceitável para o time inteiro | 7 |\n| `lenta` | sempre ✅ | 10 |\n\n```rust\nfn main() {{\n    recuado();\n}}\n```\n\n{passos}FIM DA RESPOSTA\n"
+        );
+        let mut e = Estado::novo(paginas(), analisar(""));
+        e.abrir_texto(&texto, Some("v1".into()));
+        e.foco = Foco::Conteudo;
+        e.pedidos.clear();
+        e
+    }
+
+    #[test]
+    fn a_resposta_da_conversa_desenha_tabela_e_codigo() {
+        let mut e = conversa_longa();
+        tecla(&mut e, "g");
+        tecla(&mut e, "j");
+        let tela = desenho(&mut e, 100, 40).join("\n");
+        assert!(tela.contains("┌") && tela.contains("│ Rápida"), "sem grade:\n{tela}");
+        assert!(!tela.contains("|---|") && !tela.contains("**") && !tela.contains("`lenta`"), "markdown cru:\n{tela}");
+        // A célula comprida quebra em vez de cortar.
+        assert!(tela.contains("time inteiro") || tela.contains("inteiro"), "célula cortada:\n{tela}");
+        assert!(tela.contains("    recuado();"), "perdeu o recuo:\n{tela}");
+        let titulo = crate::app::conversa_texto::corpo("## Passos\n", &e.tema, 40);
+        assert_eq!(titulo[0].spans.iter().map(|s| s.content.as_ref()).collect::<String>(), "Passos");
+        // A caixa continua alinhada mesmo com caractere largo.
+        let direitas: std::collections::BTreeSet<usize> = desenho(&mut e, 100, 40)
+            .iter()
+            .filter(|l| l.contains('▌') && l.contains('▐'))
+            .map(|l| unicode_width::UnicodeWidthStr::width(&l[..l.rfind('▌').unwrap()]))
+            .collect();
+        assert!(direitas.len() <= 2, "bordas desalinhadas: {direitas:?}");
+    }
+
+    #[test]
+    fn a_tabela_que_nao_cabe_vira_ficha() {
+        let linhas = crate::app::conversa_texto::corpo(
+            "| um | dois | tres | quatro | cinco | seis |\n|--|--|--|--|--|--|\n| alfa | beta | gama | delta | epsilon | zeta |\n",
+            &Tema::novo("anotadinho"),
+            30,
+        );
+        let texto: Vec<String> = linhas.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
+        assert!(texto.iter().any(|l| l.contains("cinco: epsilon")), "{texto:?}");
+        assert!(texto.iter().all(|l| l.chars().count() <= 30), "{texto:?}");
+    }
+
+    #[test]
+    fn a_resposta_longa_rola_por_tecla_e_pela_roda() {
+        for passo in ["j", "PageDown", "roda"] {
+            let mut e = conversa_longa();
+            tecla(&mut e, "g");
+            tecla(&mut e, "j");
+            let topo = desenho(&mut e, 100, 30).join("\n");
+            assert!(!topo.contains("FIM DA RESPOSTA") && topo.contains("abaixo"), "{topo}");
+            let mut tela = topo;
+            for _ in 0..200 {
+                if passo == "roda" {
+                    rolar(&mut e, true, 80);
+                } else {
+                    tecla(&mut e, passo);
+                }
+                tela = desenho(&mut e, 100, 30).join("\n");
+                if tela.contains("FIM DA RESPOSTA") {
+                    break;
+                }
+            }
+            assert!(tela.contains("FIM DA RESPOSTA"), "{passo} não chegou ao fim:\n{tela}");
+            assert!(tela.contains("acima"), "{tela}");
+            // E volta.
+            for _ in 0..200 {
+                if passo == "roda" {
+                    rolar(&mut e, false, 80);
+                } else {
+                    tecla(&mut e, if passo == "j" { "k" } else { "PageUp" });
+                }
+                tela = desenho(&mut e, 100, 30).join("\n");
+                if tela.contains("Comparação") {
+                    break;
+                }
+            }
+            assert!(tela.contains("Comparação"), "{passo} não voltou:\n{tela}");
+        }
+        // A roda rola mesmo escrevendo.
+        let mut e = conversa_longa();
+        tecla(&mut e, "i");
+        let antes = desenho(&mut e, 100, 30);
+        rolar(&mut e, false, 80);
+        assert_ne!(antes, desenho(&mut e, 100, 30));
     }
 
     #[test]
