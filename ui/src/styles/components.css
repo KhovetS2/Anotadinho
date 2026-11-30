@@ -2481,6 +2481,8 @@
 .projeto__cartao-cabeca .projeto__cartao-titulo { flex: 1; min-width: 0; }
 .projeto__detalhes-abrir { flex: none; opacity: .55; }
 .projeto__cartao:hover .projeto__detalhes-abrir, .projeto__detalhes-abrir:focus-visible { opacity: 1; }
+/* O cartão inteiro é clicável (ciclo 536). */
+.projeto__cartao { cursor: pointer; }
 .projeto__cartao--detalhado { border-color: var(--accent-blue); }
 .projeto__selos, .projeto__tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .projeto__selo {

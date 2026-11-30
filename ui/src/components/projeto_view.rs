@@ -114,6 +114,9 @@ pub fn projeto_view(props: &ProjetoViewProps) -> Html {
     // A tarefa sendo arrastada (ciclo 465). Por mouse, como o
     // `inline_kanban`: o arrasto nativo do HTML5 é instável no WebKitGTK.
     let arrastando = use_state(|| None::<Tarefa>);
+    // Onde o botão desceu: soltar longe dali foi arrasto, não clique no
+    // cartão. `use_mut_ref` porque o valor muda sem redesenhar.
+    let apertou_em = use_mut_ref(|| (0i32, 0i32));
     {
         // Soltar FORA de qualquer coluna (sidebar, cabeçalho) também
         // termina o arrasto: sem isto o estado ficava preso e a próxima
@@ -567,6 +570,7 @@ pub fn projeto_view(props: &ProjetoViewProps) -> Html {
                                     sprints: &abertas, mudar_sprint: &mudar_sprint, hoje: &hoje,
                                     abrir_detalhe: &abrir_detalhe, detalhe_aberto: detalhe.as_deref(),
                                     ver_mudancas: &ver_mudancas, rodadas: config_atual.rodadas_de_revisao.max(1),
+                                    apertou_em: &apertou_em,
                                 })) }
                             </div>
                         }
@@ -823,6 +827,7 @@ struct Cartao<'a> {
     abrir: &'a Callback<api::PageMeta>,
     mover: &'a Callback<(String, EtapaTarefa)>,
     arrastando: &'a UseStateHandle<Option<Tarefa>>,
+    apertou_em: &'a std::rc::Rc<std::cell::RefCell<(i32, i32)>>,
     sprints: &'a [Sprint],
     mudar_sprint: &'a Callback<(String, Option<u32>)>,
     hoje: &'a str,
@@ -875,10 +880,12 @@ fn cartao(t: &Tarefa, c: &Cartao) -> Html {
     let Cartao { indice, abrir, mover, arrastando, sprints, mudar_sprint, .. } = *c;
     let pegar = {
         let (arrastando, t) = (arrastando.clone(), t.clone());
+        let apertou_em = c.apertou_em.clone();
         Callback::from(move |e: MouseEvent| {
             if e.button() != 0 {
                 return;
             }
+            *apertou_em.borrow_mut() = (e.client_x(), e.client_y());
             // Nos botões de mover, o gesto é o clique: começar um arrasto
             // ali faria um clique trêmulo virar soltura na coluna vizinha.
             let num_botao = e
@@ -899,11 +906,6 @@ fn cartao(t: &Tarefa, c: &Cartao) -> Html {
     };
     let sendo_arrastado = arrastando.as_ref().is_some_and(|a| a.caminho == t.caminho);
     let pendentes = indice.pendentes(t);
-    let abrir_tarefa = {
-        let abrir = abrir.clone();
-        let (c, titulo) = (t.caminho.clone(), t.titulo.clone());
-        Callback::from(move |_: MouseEvent| abrir.emit(pagina(&c, &titulo)))
-    };
     let (feitos, total) = t.progresso();
     let vencida = t.vencida(c.hoje);
     // A prioridade só aparece quando foge da média (ciclo 513): o selo em
@@ -916,16 +918,35 @@ fn cartao(t: &Tarefa, c: &Cartao) -> Html {
         Callback::from(move |_: MouseEvent| abrir_detalhe.emit(caminho.clone()))
     };
     let aberto = c.detalhe_aberto == Some(t.caminho.as_str());
+    // Clicar no cartão abre o preview, não a página (ciclo 536): a página
+    // é o ícone dele. Botões e o seletor de sprint ficam com o clique.
+    let no_cartao = {
+        let (abrir_detalhe, caminho) = (c.abrir_detalhe.clone(), t.caminho.clone());
+        let apertou_em = c.apertou_em.clone();
+        Callback::from(move |e: MouseEvent| {
+            let num_controle = e
+                .target()
+                .and_then(|alvo| alvo.dyn_into::<web_sys::Element>().ok())
+                .and_then(|el| el.closest("button, select, input, a").ok().flatten())
+                .is_some();
+            let (x, y) = *apertou_em.borrow();
+            // Clique de teclado ou de script chega com 0,0.
+            let arrastou = (e.client_x(), e.client_y()) != (0, 0) && (e.client_x() - x).abs() + (e.client_y() - y).abs() > 6;
+            if !num_controle && !arrastou {
+                abrir_detalhe.emit(caminho.clone());
+            }
+        })
+    };
     html! {
         <article class={classes!(
             "projeto__cartao",
             sendo_arrastado.then_some("projeto__cartao--arrastando"),
             aberto.then_some("projeto__cartao--detalhado"),
         )}
-            data-tarefa={t.caminho.clone()} onmousedown={pegar}>
+            data-tarefa={t.caminho.clone()} onmousedown={pegar} onclick={no_cartao}>
             <div class="projeto__cartao-cabeca">
                 <button class="projeto__cartao-titulo" data-nav-item="true" data-nav-parent="projeto-quadro"
-                    onclick={abrir_tarefa}>
+                    onclick={detalhar.clone()}>
                     <span class="projeto__numero">{ format!("{:03}", t.numero) }</span>
                     { " " }{ &t.titulo }
                 </button>

@@ -574,3 +574,41 @@ telas.push({
     }
   },
 });
+
+// ── cartão do projeto (536) ────────────────────────────────────────
+
+// Clicar no cartão abria a PÁGINA da tarefa; agora abre o preview, e a
+// página só pelo ícone dele.
+telas.push({
+  nome: "projeto: clicar no cartão abre o preview, e o ícone dele abre a página (536)",
+  async fn(bridge, ctx) {
+    const fs = await import("node:fs");
+    const slug = "uitest-cartao";
+    const raiz = `${ctx.vault}/pages/projetos/${slug}`;
+    const CARTAO = `document.querySelector('.projeto__cartao[data-tarefa$="001-t.md"]')`;
+    try {
+      fs.mkdirSync(`${raiz}/tarefas`, { recursive: true });
+      fs.writeFileSync(`${raiz}/projeto.md`, `---\ntitle: ${slug}\ntype: projeto\nprojeto: ${slug}\n---\n`);
+      fs.writeFileSync(`${raiz}/tarefas/001-t.md`, `---\ntitle: Tarefa do clique\ntype: tarefa\nprojeto: ${slug}\nstatus: ideia\n---\n# Tarefa do clique\n`);
+      await recarregarEstavel(bridge);
+      await abrirPastaDe(bridge, `projetos/${slug}`);
+      await clicar(bridge, `.sidebar-folder[data-pasta="pages/projetos/${slug}"] > .sidebar-folder__body > .sidebar-list > .sidebar-item .sidebar-item__title`, "a página do projeto");
+      await esperar(bridge, `!!${CARTAO}`, "o cartão");
+
+      // O corpo do cartão, não o título.
+      await bridge.js(`(${CARTAO}.click(), true)`);
+      await esperar(bridge, "!!document.querySelector('.tarefa-detalhes')", "o preview abrir pelo corpo do cartão", 3000);
+      await clicar(bridge, ".tarefa-detalhes__fechar", "fechar");
+      await esperar(bridge, "!document.querySelector('.tarefa-detalhes')", "o preview fechar");
+      await bridge.js(`(${CARTAO}.querySelector('.projeto__cartao-titulo').click(), true)`);
+      await esperar(bridge, "!!document.querySelector('.tarefa-detalhes')", "o preview abrir pelo título", 3000);
+      ctx.assert(await bridge.js(`!!${CARTAO}`), "o título saiu do projeto em vez de abrir o preview");
+
+      await clicar(bridge, ".tarefa-detalhes__abrir", "o ícone de abrir a página");
+      await esperar(bridge, `document.querySelector('.editor__title')?.textContent === 'Tarefa do clique'`, "a página da tarefa");
+    } finally {
+      fs.rmSync(raiz, { recursive: true, force: true });
+      await recarregarEstavel(bridge);
+    }
+  },
+});
