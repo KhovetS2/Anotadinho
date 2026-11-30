@@ -1,5 +1,5 @@
 {
-  "badge.badge--info": {
+  "badge.badge--accent": {
     "estilos": {
       "background-color": "color(srgb 0 0.709804 1 / 0.15)",
       "border-radius": "999px",
@@ -9,14 +9,14 @@
       "display": "flex",
       "flex-direction": "row",
       "font-size": "11px",
-      "font-weight": "500",
+      "font-weight": "600",
       "gap": "normal",
       "grid-template-columns": "none",
       "margin-top": "0px",
       "opacity": "1",
       "overflow-x": "visible",
       "padding-left": "8px",
-      "padding-top": "1px",
+      "padding-top": "2px",
       "text-align": "start"
     },
     "n": 2

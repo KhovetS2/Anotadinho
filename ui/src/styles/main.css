@@ -67,6 +67,11 @@
     --text-tertiary: color-mix(in srgb, var(--text-muted) 70%, var(--bg-base));
     --info: var(--accent-blue);
     --accent-soft: color-mix(in srgb, var(--accent-blue) 15%, transparent);
+    /* Texto sobre fundo cheio de destaque ou de erro (ciclo 539). Tema de
+       destaque claro (mocha, contraste, anotadinho) redefine pro escuro:
+       branco em lilás claro não se lê. */
+    --on-accent: white;
+    --on-error: white;
 
     --shadow-card: 0 2px 8px color-mix(in srgb, black 24%, transparent);
     --shadow-pop: 0 16px 40px color-mix(in srgb, black 45%, transparent);
@@ -176,6 +181,7 @@
    paleta oficial: base/surface/overlay pro fundo, text/subtext pro texto,
    blue de destaque e mauve de segundo acento. */
 :root[data-theme="mocha"] {
+    --on-accent: var(--bg-base);
     color-scheme: dark;
 
     --bg-base: #1E1E2E;
@@ -213,6 +219,7 @@
    não pra quem prefere — por isso as bordas são visíveis de verdade em
    vez de sugeridas. */
 :root[data-theme="contraste"] {
+    --on-accent: var(--bg-base);
     color-scheme: dark;
 
     --bg-base: #000000;
@@ -251,6 +258,7 @@
    lê este arquivo e só entende hex. `--bg-term` é só dela: o terminal
    usa um fundo mais fechado que o da janela. */
 :root[data-theme="anotadinho"] {
+    --on-accent: var(--bg-base);
     color-scheme: dark;
 
     --bg-base: #101317;
@@ -836,7 +844,7 @@ body {
     align-items: center;
     gap: 6px;
     padding: 4px 10px;
-    border-radius: 6px 6px 0 0;
+    border-radius: var(--r-sm);
     font-size: 0.8125rem;
     font-weight: 500;
     color: var(--text-muted);
@@ -859,9 +867,19 @@ body {
 }
 
 .tab-bar__tab--active {
-    background: var(--bg-base);
+    background: var(--bg-elevated);
     color: var(--text-primary);
+    font-weight: 600;
     border-bottom-color: transparent;
+}
+
+.tab-bar__tab--active:not(.tab-bar__tab--fixed)::before {
+    content: "";
+    flex-shrink: 0;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: var(--r-full);
+    background: var(--accent-blue);
 }
 
 .tab-bar__tab--fixed {

@@ -211,7 +211,7 @@ pub fn sprints_do_projeto(props: &SprintsDoProjetoProps) -> Html {
                 <input class="input input--sm sprints__nova-fim" type="date" title="Fim" data-nav-item="true"
                     data-nav-parent="sprints-nova" value={(*fim).clone()}
                     oninput={{ let f = fim.clone(); Callback::from(move |e: InputEvent| f.set(valor_do_input(&e))) }} />
-                <button class="btn btn--sm sprints__nova-criar" data-nav-item="true" data-nav-parent="sprints-nova" onclick={criar}>
+                <button class="btn btn--primary btn--sm sprints__nova-criar" data-nav-item="true" data-nav-parent="sprints-nova" onclick={criar}>
                     { "Criar sprint" }
                 </button>
             </div>

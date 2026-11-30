@@ -2011,7 +2011,8 @@ fluxo.push({
       // continuar. O que este cenário afirma é que o aviso acompanha a
       // fila, não que a fila fica vazia.
       const restantes = fs.existsSync(`${ctx.vault}/.anotadinho/propostas`)
-        ? fs.readdirSync(`${ctx.vault}/.anotadinho/propostas`).length
+        // Só o `.json` é proposta: o `.base` ao lado é dela (ciclo 537).
+        ? fs.readdirSync(`${ctx.vault}/.anotadinho/propostas`).filter((f) => f.endsWith(".json")).length
         : 0;
       ctx.assertEq(
         await bridge.js(`!!document.querySelector('.header-bar__propostas')`),
@@ -2998,7 +2999,7 @@ async function projetoNoVault(ctx, slug, tarefas, conversa = null) {
     if (!tinhaRaiz) fs.rmSync(raiz, { recursive: true, force: true });
     const props = `${ctx.vault}/.anotadinho/propostas`;
     if (fs.existsSync(props)) {
-      for (const f of fs.readdirSync(props)) {
+      for (const f of fs.readdirSync(props).filter((x) => x.endsWith(".json"))) {
         const arq = `${props}/${f}`;
         try {
           if (JSON.parse(fs.readFileSync(arq, "utf8")).alvo.includes(`/projetos/${slug}/`)) fs.rmSync(arq);
@@ -3116,6 +3117,7 @@ fluxo.push({
       await esperar(bridge, "!!document.querySelector('.conversa__nota')", "o recado de que propôs");
       const props = p.fs
         .readdirSync(`${ctx.vault}/.anotadinho/propostas`)
+        .filter((f) => f.endsWith(".json"))
         .map((f) => JSON.parse(p.fs.readFileSync(`${ctx.vault}/.anotadinho/propostas/${f}`, "utf8")))
         .filter((x) => x.alvo.includes(`/projetos/${slug}/`));
       const alvos = props.map((x) => x.alvo.split("/").pop()).sort();

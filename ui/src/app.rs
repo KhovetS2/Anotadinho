@@ -485,6 +485,7 @@ pub fn app() -> Html {
                     match crate::state::DESTAQUES.iter().find(|(id, _, _)| *id == ap.destaque) {
                         Some((_, _, cor)) => {
                             let _ = estilo.set_property("--destaque", cor);
+                            let _ = estilo.set_property("--on-accent", state::texto_sobre(cor));
                             // O hover sai da mesma cor, escurecida por
                             // `color-mix` — uma segunda constante por cor
                             // seria mais uma coisa pra sair de sincronia.
@@ -498,6 +499,7 @@ pub fn app() -> Html {
                         // do CSS volta a valer.
                         None => {
                             let _ = estilo.remove_property("--destaque");
+                            let _ = estilo.remove_property("--on-accent");
                             let _ = estilo.remove_property("--destaque-hover");
                         }
                     }

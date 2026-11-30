@@ -537,7 +537,7 @@ pub fn projeto_view(props: &ProjetoViewProps) -> Html {
                     <input class="input input--sm projeto__nova-titulo" type="text" data-nav-item="true"
                         data-nav-parent="projeto-nova" placeholder="Título da tarefa nova"
                         value={(*nova).clone()} {oninput} {onkeydown} />
-                    <button class="btn btn--sm projeto__nova-criar" data-nav-item="true"
+                    <button class="btn btn--primary btn--sm projeto__nova-criar" data-nav-item="true"
                         data-nav-parent="projeto-nova" onclick={clique_criar}>
                         <Icon name="plus" />{ " Criar tarefa" }
                     </button>
@@ -1021,7 +1021,7 @@ fn cartao(t: &Tarefa, c: &Cartao) -> Html {
             }
             if !t.tags.is_empty() {
                 <div class="projeto__tags">
-                    { for t.tags.iter().map(|tag| html! { <span class="badge badge--info projeto__tag">{ tag }</span> }) }
+                    { for t.tags.iter().map(|tag| html! { <span class="badge badge--accent projeto__tag">{ tag }</span> }) }
                 </div>
             }
             if !t.depende.is_empty() {

@@ -455,7 +455,7 @@ pub fn inline_kanban(props: &InlineKanbanProps) -> Html {
                                             }
                                             if !item.tags.is_empty() {
                                                 <div class="kanban__card-tags">
-                                                    { for item.tags.iter().map(|t| html! { <span class="badge badge--info">{ t }</span> }) }
+                                                    { for item.tags.iter().map(|t| html! { <span class="badge badge--accent">{ t }</span> }) }
                                                 </div>
                                             }
                                         </div>

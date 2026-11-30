@@ -222,7 +222,7 @@ pub fn card_detail_modal(props: &CardDetailModalProps) -> Html {
                                 on_change.emit(new_card);
                             });
                             html! {
-                                <span class="badge badge--info card-modal__tag">
+                                <span class="badge badge--accent card-modal__tag">
                                     { tag }
                                     <button class="card-modal__tag-remove" onclick={remove}><Icon name="x" /></button>
                                 </span>

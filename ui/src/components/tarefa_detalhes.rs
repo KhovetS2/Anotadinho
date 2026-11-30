@@ -263,7 +263,7 @@ pub fn tarefa_detalhes(props: &TarefaDetalhesProps) -> Html {
                         let (gravar, mut sem) = (gravar_tags.clone(), t.tags.clone());
                         sem.remove(i);
                         html! {
-                            <span class="badge badge--info tarefa-detalhes__tag">{ tag }
+                            <span class="badge badge--accent tarefa-detalhes__tag">{ tag }
                                 <button class="tarefa-detalhes__tag-tirar" data-nav-item="true" data-nav-parent="tarefa-detalhes"
                                     title={format!("Tirar {tag}")}
                                     onclick={Callback::from(move |_: MouseEvent| gravar.emit(sem.clone()))}>

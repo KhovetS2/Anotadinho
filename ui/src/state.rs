@@ -825,6 +825,29 @@ pub const DESTAQUES: &[(&str, &str, &str)] = &[
     ("rosa", "Rosa", "#E7418C"),
 ];
 
+/// A cor do texto sobre um destaque escolhido (ciclo 539): a que contrasta
+/// mais, pela luminância relativa do WCAG.
+pub fn texto_sobre(hex: &str) -> &'static str {
+    let canal = |i: usize| {
+        let v = hex.get(i..i + 2).and_then(|p| u8::from_str_radix(p, 16).ok()).unwrap_or(0) as f32 / 255.0;
+        if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+    };
+    let l = 0.2126 * canal(1) + 0.7152 * canal(3) + 0.0722 * canal(5);
+    // Onde o contraste com preto passa o com branco.
+    if l > 0.179 { "black" } else { "white" }
+}
+
+#[cfg(test)]
+mod testes_do_destaque {
+    #[test]
+    fn o_texto_sobre_o_destaque_contrasta() {
+        assert_eq!(super::texto_sobre("#9327FF"), "white");
+        assert_eq!(super::texto_sobre("#DB7E21"), "black");
+        assert_eq!(super::texto_sobre("#FFFFFF"), "black");
+        assert_eq!(super::texto_sobre("#000000"), "white");
+    }
+}
+
 /// Estilos de botão (RF4).
 pub const BOTOES: &[(&str, &str)] = &[
     ("arredondado", "Arredondado"),

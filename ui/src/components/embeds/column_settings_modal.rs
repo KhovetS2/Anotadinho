@@ -157,7 +157,7 @@ pub fn column_settings_modal(props: &ColumnSettingsModalProps) -> Html {
                                 let opt_value = opt.clone();
                                 let remove = Callback::from(move |_: MouseEvent| on_remove_option.emit(opt_value.clone()));
                                 html! {
-                                    <span class="badge badge--info card-modal__tag">
+                                    <span class="badge badge--accent card-modal__tag">
                                         { opt }
                                         <button class="card-modal__tag-remove" onclick={remove}><Icon name="x" /></button>
                                     </span>
