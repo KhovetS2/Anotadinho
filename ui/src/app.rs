@@ -17,6 +17,7 @@ use crate::components::kanban::Kanban;
 use crate::components::page_view::PageView;
 use crate::components::vim_settings_modal::VimSettingsModal;
 use crate::components::sidebar::Sidebar;
+use crate::components::atalhos_laterais::{atalho_da_pagina, Atalho, AtalhosLaterais};
 use crate::components::tab_bar::{OpenTab, TabBar, TabFlag};
 use crate::dialog::PendingDialog;
 use crate::state;
@@ -1454,6 +1455,89 @@ pub fn app() -> Html {
         })
     };
 
+    // Os atalhos da lateral (ciclo 533).
+    let on_atalho = {
+        let vault_path = vault_path.clone();
+        let home_page = home_page.clone();
+        let on_page_selected = on_page_selected.clone();
+        let on_palette_action = on_palette_action.clone();
+        let abrir_propostas = abrir_propostas.clone();
+        let abrir_painel = abrir_painel_do_agente.clone();
+        Callback::from(move |atalho: Atalho| {
+            let (tipo, criar) = match atalho {
+                Atalho::Propostas => return abrir_propostas.emit(()),
+                Atalho::Painel => return abrir_painel.emit(()),
+                Atalho::Tags => return on_palette_action.emit(PaletteAction::ViewTags),
+                Atalho::Assets => return on_palette_action.emit(PaletteAction::ViewAssets),
+                // O menu mora na engrenagem da barra: abrir o dela evita
+                // ter duas listas de configurações pra manter iguais.
+                Atalho::Configuracoes => {
+                    let botao = web_sys::window()
+                        .and_then(|w| w.document())
+                        .and_then(|d| d.query_selector("[data-nav-item=\"header-menu\"]").ok().flatten())
+                        .and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok());
+                    if let Some(b) = botao {
+                        b.click();
+                    }
+                    return;
+                }
+                Atalho::Inicio => ("inicio", PaletteAction::NewPageOfType("landing")),
+                Atalho::Editor => ("md", PaletteAction::NewPage),
+                Atalho::Kanban => ("kanban", PaletteAction::NewPageOfType("kanban")),
+                Atalho::Calendario => ("calendar", PaletteAction::NewPageOfType("calendar")),
+                Atalho::Grafo => ("graph", PaletteAction::NewPageOfType("graph")),
+                Atalho::Conversa => ("conversa", PaletteAction::NovaConversa),
+                Atalho::Projeto => ("projeto", PaletteAction::NovoProjeto),
+            };
+            let Some(vault) = (*vault_path).clone() else { return };
+            let inicial = (*home_page).clone().unwrap_or_else(|| "pages/incio.md".to_string());
+            let on_page_selected = on_page_selected.clone();
+            let on_palette_action = on_palette_action.clone();
+            wasm_bindgen_futures::spawn_local(async move {
+                let paginas = api::scan_vault(&vault).await.unwrap_or_default();
+                let achada = if tipo == "inicio" {
+                    paginas.iter().find(|p| p.path == inicial)
+                } else {
+                    crate::atalhos::destino(tipo, &state::load_ultimos(&vault), &paginas)
+                };
+                match achada {
+                    Some(p) => {
+                        let title = std::path::Path::new(&p.path)
+                            .file_stem()
+                            .map(|s| s.to_string_lossy().to_string())
+                            .unwrap_or_default();
+                        on_page_selected.emit(PageMeta { path: p.path.clone(), title, section: p.section.clone() });
+                    }
+                    None => on_palette_action.emit(criar),
+                }
+            });
+        })
+    };
+
+    // O tipo da página aberta: acende o atalho certo e é o que "a última
+    // daquele tipo" lembra.
+    let tipo_aberto = use_state(|| (String::new(), String::new()));
+    {
+        let tipo_aberto = tipo_aberto.clone();
+        let vault = (*vault_path).clone();
+        use_effect_with(selected_page.as_ref().map(|p| p.path.clone()), move |path| {
+            if let (Some(vault), Some(path)) = (vault, path.clone()) {
+                wasm_bindgen_futures::spawn_local(async move {
+                    if let Ok(texto) = api::read_page(&vault, &path).await {
+                        let tipo = crate::atalhos::tipo_da_pagina(&texto);
+                        state::lembrar_ultimo(&vault, &tipo, &path);
+                        tipo_aberto.set((path, tipo));
+                    }
+                });
+            }
+            || ()
+        });
+    }
+    let ativo = selected_page.as_ref().filter(|p| p.path == tipo_aberto.0).map(|p| {
+        let inicial = (*home_page).clone().unwrap_or_else(|| "pages/incio.md".to_string());
+        atalho_da_pagina(&p.path, &tipo_aberto.1, &inicial)
+    });
+
     // GlobalKeymap dispatcher (ciclo 105) — olha a tecla pressionada,
     // acha qual ação do `GlobalKeymap` corresponde (todas com Ctrl/Cmd
     // implícito, ver `state::GlobalKeymap`), dispara o callback certo.
@@ -2012,6 +2096,46 @@ pub fn app() -> Html {
 
     let vault_open = vault_path.is_some();
 
+    let cabecalho = html! {
+    <HeaderBar
+        vault_name={(*vault_name).clone()}
+        compacta={vault_open}
+        vault_path={(*vault_path).clone()}
+        sidebar_collapsed={*sidebar_collapsed}
+        theme_light={*theme_light}
+        autosave_enabled={*autosave_enabled}
+        vim_mode_enabled={*vim_mode}
+        git_files={(*git_files).clone()}
+        open_dialog={open_dialog.clone()}
+        on_git_changed={on_git_changed}
+        propostas_pendentes={*propostas_pendentes}
+        on_abrir_propostas={abrir_propostas.clone()}
+        on_abrir_painel_do_agente={abrir_painel_do_agente.clone()}
+        on_toggle_sidebar={toggle_sidebar}
+        on_toggle_theme={toggle_theme}
+        on_open_aparencia={{
+            let aparencia_aberta = aparencia_aberta.clone();
+            Callback::from(move |_: ()| aparencia_aberta.set(true))
+        }}
+        on_toggle_autosave={toggle_autosave}
+        on_toggle_vim_mode={toggle_vim_mode}
+        on_open_vim_settings={{
+            let vim_settings_open = vim_settings_open.clone();
+            Callback::from(move |_: ()| vim_settings_open.set(true))
+        }}
+        on_open_global_keymap_settings={{
+            let global_keymap_settings_open = global_keymap_settings_open.clone();
+            Callback::from(move |_: ()| global_keymap_settings_open.set(true))
+        }}
+        on_open_cheatsheet={{
+            let cheatsheet_open = cheatsheet_open.clone();
+            Callback::from(move |_: ()| cheatsheet_open.set(true))
+        }}
+        on_close_vault={on_close_vault}
+        on_open_vault={on_open_vault_shortcut}
+    />
+    };
+
     html! {
         <div class="app-root" tabindex="0" ref={app_root_ref} {onkeydown}>
             // Sem a decoração do sistema (ciclo 180) não existe borda
@@ -2028,48 +2152,25 @@ pub fn app() -> Html {
                 });
                 html! { <div class={classes!("window-resize", format!("window-resize--{dir}"))} {onmousedown} /> }
             }) }
-            <HeaderBar
-                vault_name={(*vault_name).clone()}
-                vault_path={(*vault_path).clone()}
-                sidebar_collapsed={*sidebar_collapsed}
-                theme_light={*theme_light}
-                autosave_enabled={*autosave_enabled}
-                vim_mode_enabled={*vim_mode}
-                git_files={(*git_files).clone()}
-                open_dialog={open_dialog.clone()}
-                on_git_changed={on_git_changed}
-                propostas_pendentes={*propostas_pendentes}
-                on_abrir_propostas={abrir_propostas.clone()}
-                on_abrir_painel_do_agente={abrir_painel_do_agente.clone()}
-                on_toggle_sidebar={toggle_sidebar}
-                on_toggle_theme={toggle_theme}
-                on_open_aparencia={{
-                    let aparencia_aberta = aparencia_aberta.clone();
-                    Callback::from(move |_: ()| aparencia_aberta.set(true))
-                }}
-                on_toggle_autosave={toggle_autosave}
-                on_toggle_vim_mode={toggle_vim_mode}
-                on_open_vim_settings={{
-                    let vim_settings_open = vim_settings_open.clone();
-                    Callback::from(move |_: ()| vim_settings_open.set(true))
-                }}
-                on_open_global_keymap_settings={{
-                    let global_keymap_settings_open = global_keymap_settings_open.clone();
-                    Callback::from(move |_: ()| global_keymap_settings_open.set(true))
-                }}
-                on_open_cheatsheet={{
-                    let cheatsheet_open = cheatsheet_open.clone();
-                    Callback::from(move |_: ()| cheatsheet_open.set(true))
-                }}
-                on_close_vault={on_close_vault}
-                on_open_vault={on_open_vault_shortcut}
-            />
+            // Sem vault a barra fica sozinha no topo: é onde estão os botões
+            // da janela. Com vault, ela divide a linha com as abas (533).
+            if !vault_open {
+                { cabecalho.clone() }
+            }
             // O balão flutuante de nav-mode saiu no ciclo 195: a barra de
             // modo do rodapé (ciclo 194) diz a mesma coisa sem cobrir
             // conteúdo nem competir com o que a pessoa está lendo.
             if vault_open {
                 <div class="app-layout">
                     <div class="app-body">
+                        <div class={classes!("app-lateral", (*sidebar_collapsed).then_some("app-lateral--recolhida"))}>
+                        <AtalhosLaterais
+                            ativo={ativo}
+                            vault_name={(*vault_name).clone()}
+                            propostas_pendentes={*propostas_pendentes}
+                            recolhida={*sidebar_collapsed}
+                            on_ir={on_atalho.clone()}
+                        />
                         <Sidebar
                             vault_path={vault_path.as_ref().cloned().unwrap_or_default()}
                             on_page_selected={on_page_selected.clone()}
@@ -2079,15 +2180,21 @@ pub fn app() -> Html {
                             on_page_deleted={on_page_deleted.clone()}
                             activate_nav_signal={*sidebar_activate_nav}
                         />
+                        </div>
                         <div class="app-main-panel" tabindex="0"
                             data-nav-item="editor" data-nav-parent="root"
                             data-nav-group="editor-blocos">
-                            <TabBar
-                                tabs={(*open_tabs).clone()}
-                                active_path={selected_page.as_ref().map(|p| p.path.clone())}
-                                on_select={on_tab_select}
-                                on_close={on_tab_close}
-                            />
+                            <div class="app-topo" data-tauri-drag-region="true">
+                                <div class="app-topo__abas" data-tauri-drag-region="true">
+                                    <TabBar
+                                        tabs={(*open_tabs).clone()}
+                                        active_path={selected_page.as_ref().map(|p| p.path.clone())}
+                                        on_select={on_tab_select}
+                                        on_close={on_tab_close}
+                                    />
+                                </div>
+                                { cabecalho }
+                            </div>
                             <PageView
                                 on_reexecutar={reexecutar.clone()}
                                 on_perguntar={perguntar.clone()}

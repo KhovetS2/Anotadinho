@@ -11,6 +11,10 @@ use crate::dialog::PendingDialog;
 #[derive(Properties, PartialEq, Clone)]
 pub struct HeaderBarProps {
     pub vault_name: Option<String>,
+    /// Com o vault aberto a barra divide a linha com as abas, e a marca
+    /// mora na lateral (ciclo 533).
+    #[prop_or_default]
+    pub compacta: bool,
     pub vault_path: Option<String>,
     pub sidebar_collapsed: bool,
     pub theme_light: bool,
@@ -298,7 +302,7 @@ pub fn header_bar(props: &HeaderBarProps) -> Html {
         // (ciclo 180). Botões e campos DENTRO dele não herdam o
         // comportamento: o Tauri só age quando o alvo do clique é o
         // próprio elemento marcado.
-        <header class="header-bar" tabindex="0" data-tauri-drag-region="true"
+        <header class={classes!("header-bar", props.compacta.then_some("header-bar--compacta"))} tabindex="0" data-tauri-drag-region="true"
             data-nav-item="header" data-nav-parent="root" data-nav-group="header">
             // Os contêineres de cada lado também arrastam: o vão entre
             // os botões deles cai neles, não no `<header>`.
@@ -312,9 +316,11 @@ pub fn header_bar(props: &HeaderBarProps) -> Html {
                 // clique É o elemento marcado, então sem isso só o
                 // vão entre os dois lados do header arrastaria — pouco
                 // e nada óbvio.
-                <span class="header-bar__title" data-tauri-drag-region="true">{ "Anotadinho" }</span>
-                if let Some(ref name) = props.vault_name {
-                    <span class="header-bar__vault" data-tauri-drag-region="true">{ name }</span>
+                if !props.compacta {
+                    <span class="header-bar__title" data-tauri-drag-region="true">{ "Anotadinho" }</span>
+                    if let Some(ref name) = props.vault_name {
+                        <span class="header-bar__vault" data-tauri-drag-region="true">{ name }</span>
+                    }
                 }
                 if let Some(ref files) = props.git_files {
                     <div class="git-status-wrapper" ref={git_popover_ref}>

@@ -942,17 +942,160 @@ body {
     overflow: hidden;
 }
 
-.app-sidebar {
-    width: 260px;
-    background: var(--bg-surface);
-    border-right: 1px solid var(--border);
-    padding: 10px 8px;
+/* Casca (ciclo 533): lateral de altura total e uma barra só no topo. */
+.app-lateral {
+    width: 16.25rem;
+    display: flex;
+    flex-direction: column;
     flex-shrink: 0;
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+}
+
+.app-lateral--recolhida {
+    width: 2.75rem;
+}
+
+.marca {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-3) var(--sp-3) var(--sp-2);
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.marca__logo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--r-sm);
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.marca__nome {
+    font-weight: 700;
+}
+
+.marca__versao {
+    font-family: var(--font-mono);
+    font-size: var(--fs-overline);
+    color: var(--text-tertiary);
+}
+
+.marca__vault {
+    flex-basis: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fs-small);
+    color: var(--text-tertiary);
+}
+
+.atalhos {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    padding: 0 var(--sp-2);
+}
+
+.atalhos__titulo {
+    margin: var(--sp-2) 0 var(--sp-1);
+    padding: 0 var(--sp-2);
+    font-size: var(--fs-overline);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-overline);
+    color: var(--text-tertiary);
+}
+
+.atalhos__item {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: 0 var(--sp-2);
+    min-height: 1.625rem;
+    background: none;
+    border: none;
+    border-radius: var(--r-sm);
+    color: var(--text-secondary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.atalhos__item:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.atalhos__item--ativo {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.atalhos__rotulo {
+    flex: 1;
+}
+
+.atalhos__contagem {
+    min-width: 1.25rem;
+    padding: 0 var(--sp-1);
+    border-radius: var(--r-full);
+    background: color-mix(in srgb, var(--error) 18%, transparent);
+    color: var(--error);
+    font-size: var(--fs-overline);
+    text-align: center;
+}
+
+.app-lateral--recolhida .atalhos {
+    padding: var(--sp-1);
+    align-items: center;
+}
+
+.app-topo {
+    display: flex;
+    align-items: stretch;
+    flex-shrink: 0;
+    height: 2.5rem;
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border);
+}
+
+.app-topo__abas {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: flex-end;
+}
+
+.app-topo__abas > .tab-bar {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+}
+
+.header-bar--compacta {
+    height: auto;
+    gap: var(--sp-3);
+    background: transparent;
+    border-bottom: none;
+}
+
+.app-sidebar {
+    flex: 1;
+    min-height: 12rem;
+    padding: var(--sp-2);
     overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 14px;
-    min-height: 0;
 }
 
 .app-sidebar__hint {
@@ -1173,7 +1316,6 @@ body {
 
 /* Collapsed sidebar */
 .app-sidebar--collapsed {
-    width: 40px !important;
     padding: var(--sp-2);
 }
 

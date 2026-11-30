@@ -2386,7 +2386,8 @@ cenarios.push({
     // O arraste tem que pegar na maior parte do header, não só num vão
     // entre dois botões.
     const cobertura = await bridge.js(`(() => {
-      const h = document.querySelector('.header-bar');
+      // A barra do topo é a das abas com os controles (ciclo 533).
+      const h = document.querySelector('.app-topo');
       const r = h.getBoundingClientRect();
       const y = Math.round(r.top + r.height / 2);
       let arrastaveis = 0, total = 0;

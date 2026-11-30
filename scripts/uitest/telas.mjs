@@ -612,3 +612,50 @@ telas.push({
     }
   },
 });
+
+// ── casca (533) ────────────────────────────────────────────────────
+
+telas.push({
+  nome: "casca: atalhos da lateral abrem a última página do tipo e acendem (533)",
+  async fn(bridge, ctx) {
+    const fs = await import("node:fs");
+    const quadros = ["__uitest_quadro_a", "__uitest_quadro_b"].map((n) => `${ctx.vault}/pages/${n}.md`);
+    const ATIVO = "document.querySelector('.atalhos__item--ativo')?.dataset.atalho";
+    const ABERTA = "document.querySelector('.tab-bar__tab--active')?.dataset.path";
+    try {
+      ctx.escrever("---\ntitle: __uitest\n---\n\numa nota\n");
+      quadros.forEach((q, i) => fs.writeFileSync(q, `---\ntitle: q${i}\ntype: kanban\ncreated: 2099-0${i + 1}-01\n---\n`));
+      await recarregarEstavel(bridge);
+      await bridge.js("(localStorage.removeItem('anotadinho.ultimos::' + JSON.parse(localStorage.getItem('anotadinho.vault_path'))), true)");
+
+      const geo = await bridge.js(`(() => {
+        const r = (s) => document.querySelector(s).getBoundingClientRect();
+        return { lateral: Math.round(r('.app-lateral').top), topo: Math.round(r('.app-topo').top),
+          esquerda: Math.round(r('.app-topo').left), largura: Math.round(r('.app-lateral').width),
+          barras: document.querySelectorAll('.header-bar').length };
+      })()`);
+      ctx.assertEq(geo.lateral, 0, "a lateral começa no topo");
+      ctx.assertEq(geo.topo, 0, "as abas ficam na primeira linha");
+      ctx.assertEq(geo.esquerda, geo.largura, "a barra começa onde a lateral acaba");
+      ctx.assertEq(geo.barras, 1, "uma barra só");
+
+      // Sem nada lembrado: a criada por último.
+      await clicar(bridge, '.atalhos__item[data-atalho="kanban"]', "o atalho Kanban");
+      await esperar(bridge, `${ABERTA} === 'pages/__uitest_quadro_b.md'`, "o quadro mais novo");
+      await esperar(bridge, `${ATIVO} === 'kanban'`, "o atalho aceso");
+      // Depois de abrir o outro, é ele.
+      await abrirPaginaEstavel(bridge, "__uitest_quadro_a");
+      await esperar(bridge, `${ATIVO} === 'kanban'`, "o quadro A aceso");
+      await abrirPaginaEstavel(bridge, ctx.nomePagina);
+      await esperar(bridge, `${ATIVO} === 'editor'`, "o Editor aceso");
+      await clicar(bridge, '.atalhos__item[data-atalho="kanban"]', "o atalho Kanban");
+      await esperar(bridge, `${ABERTA} === 'pages/__uitest_quadro_a.md'`, "o último quadro aberto");
+
+      await clicar(bridge, '.atalhos__item[data-atalho="configuracoes"]', "Configurações");
+      await esperar(bridge, "!!document.querySelector('.header-menu')", "o menu da engrenagem");
+    } finally {
+      quadros.forEach((q) => fs.rmSync(q, { force: true }));
+      await recarregarEstavel(bridge);
+    }
+  },
+});

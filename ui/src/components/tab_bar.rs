@@ -42,7 +42,7 @@ pub fn tab_bar(props: &TabBarProps) -> Html {
     }
 
     html! {
-        <div class="tab-bar" tabindex="0" data-nav-item="tabbar" data-nav-parent="root" data-nav-group="tabbar">
+        <div class="tab-bar" data-tauri-drag-region="true" tabindex="0" data-nav-item="tabbar" data-nav-parent="root" data-nav-group="tabbar">
             { for props.tabs.iter().enumerate().map(|(i, tab)| {
                 let page = &tab.page;
                 let is_active = props.active_path.as_deref() == Some(page.path.as_str());

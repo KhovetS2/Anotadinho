@@ -417,6 +417,18 @@ pub fn clear_home_page(vault_path: &str) {
     let _ = gloo_storage::LocalStorage::delete(key_home_page(vault_path));
 }
 
+/// A última página aberta de cada tipo neste vault (ciclo 533), pros
+/// atalhos da lateral.
+pub fn load_ultimos(vault_path: &str) -> std::collections::BTreeMap<String, String> {
+    gloo_storage::LocalStorage::get(format!("anotadinho.ultimos::{vault_path}")).unwrap_or_default()
+}
+
+pub fn lembrar_ultimo(vault_path: &str, tipo: &str, path: &str) {
+    let mut ultimos = load_ultimos(vault_path);
+    ultimos.insert(tipo.to_string(), path.to_string());
+    let _ = gloo_storage::LocalStorage::set(format!("anotadinho.ultimos::{vault_path}"), ultimos);
+}
+
 /// Salva se o vim mode está ativado.
 pub fn save_vim_mode_enabled(enabled: bool) {
     let _ = gloo_storage::LocalStorage::set(KEY_VIM_MODE_ENABLED, enabled);

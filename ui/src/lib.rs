@@ -5,6 +5,7 @@
 
 #![warn(missing_docs)]
 
+pub mod atalhos;
 pub mod api;
 pub mod app;
 pub mod arvore_atual;

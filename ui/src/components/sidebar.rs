@@ -838,7 +838,7 @@ pub fn sidebar(props: &SidebarProps) -> Html {
             } else {
                 <div class="sidebar-section" tabindex="0" ref={nav_container_ref} onkeydown={on_nav_keydown}>
                     <div class="sidebar-section__header">
-                        <h3 class="sidebar-section__title">{ "Pages" }</h3>
+                        <h3 class="sidebar-section__title">{ "Páginas" }</h3>
                         <button class="btn btn--ghost btn--xs" title="Nova página inicial (landing)" onclick={on_new_landing}><Icon name="home" />{ "+" }</button>
                         <button class="btn btn--ghost btn--xs" title="Nova pasta" onclick={on_new_folder}><Icon name="folder" />{ "+" }</button>
                         <button class="btn btn--ghost btn--xs" title="Nova página" onclick={on_new_page}>{ "+" }</button>
