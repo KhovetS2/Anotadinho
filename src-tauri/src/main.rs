@@ -234,6 +234,12 @@ fn write_page_checked(
     handle_write_page_checked(vault_path, page_path, content, expected_version)
 }
 
+/// Cria sem sobrescrever (ciclo 534); devolve o caminho usado.
+#[tauri::command]
+fn criar_pagina_nova(vault_path: String, page_path: String, content: String) -> Result<String, String> {
+    anotadinho_ipc::handle_criar_pagina_nova(vault_path, page_path, content)
+}
+
 #[tauri::command]
 fn write_page(vault_path: String, page_path: String, content: String) -> Result<(), String> {
     handle_write_page(vault_path, page_path, content)
@@ -599,9 +605,9 @@ fn avaliar_gatilhos(
             anotadinho_core::conversa::nome_de_arquivo(&format!("gatilho-{}-{quando}", g.nome))
         );
         let md = anotadinho_core::conversa::montar_pagina(&format!("Gatilho: {}", g.nome), None, &[]);
-        if anotadinho_ipc::handle_write_page(vault_path.clone(), path.clone(), md).is_err() {
+        let Ok(path) = anotadinho_ipc::handle_criar_pagina_nova(vault_path.clone(), path, md) else {
             continue;
-        }
+        };
         let pergunta = format!(
             "{}\n\n(disparado pelo gatilho \"{}\": {})",
             g.prompt,
@@ -1691,6 +1697,7 @@ fn main() {
             criar_projeto,
             estado_do_projeto,
             gravar_config_do_projeto,
+            criar_pagina_nova,
             criar_tarefa,
             indice_do_projeto,
             conversa_da_tarefa,

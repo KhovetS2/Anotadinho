@@ -108,6 +108,47 @@ pub fn handle_tarefas_do_projeto(vault_path: String, slug: String) -> Result<Vec
     Ok(lista)
 }
 
+/// Os nomes que já têm dono numa pasta numerada: os do disco e os que
+/// esperam revisão (ciclo 534). Olhando só o disco, três tarefas
+/// propostas uma a uma nasciam com o mesmo número.
+pub(crate) fn nomes_ocupados(vault_path: &str, pasta: &str) -> Vec<String> {
+    let mut nomes: Vec<String> = std::fs::read_dir(Path::new(vault_path).join(pasta))
+        .map(|it| it.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect())
+        .unwrap_or_default();
+    let prefixo = format!("{pasta}/");
+    let pendentes = crate::handle_listar_propostas(vault_path.to_string()).unwrap_or_default();
+    nomes.extend(pendentes.iter().filter_map(|p| p.alvo.strip_prefix(&prefixo).map(str::to_string)));
+    nomes
+}
+
+/// Uma tarefa nova cujo número já é de outro arquivo ganha o próximo livre
+/// na hora de aplicar (ciclo 534). Cobre as propostas que já estavam na
+/// fila e o caminho escolhido à mão pelo agente.
+pub(crate) fn renumerar_se_ocupado(
+    vault_path: &str,
+    p: &mut anotadinho_core::proposta::Proposta,
+    escolhidos: &mut Vec<String>,
+) {
+    if p.operacao != anotadinho_core::proposta::Operacao::Criar || !projeto::e_caminho_de_tarefa(&p.alvo) {
+        return;
+    }
+    let Some((pasta, nome)) = p.alvo.rsplit_once('/') else { return };
+    let Some(numero) = projeto::numero_do_caminho(nome) else { return };
+    let no_disco: Vec<String> = std::fs::read_dir(Path::new(vault_path).join(pasta))
+        .map(|it| it.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect())
+        .unwrap_or_default();
+    let ocupado = no_disco.iter().chain(escolhidos.iter()).any(|n| projeto::numero_do_caminho(n) == Some(numero));
+    let mut final_ = nome.to_string();
+    if ocupado {
+        let mut todos = nomes_ocupados(vault_path, pasta);
+        todos.extend(escolhidos.iter().cloned());
+        let resto = nome.trim_start_matches(|c: char| c.is_ascii_digit());
+        final_ = format!("{:03}{resto}", projeto::proximo_numero(&todos));
+        p.alvo = format!("{pasta}/{final_}");
+    }
+    escolhidos.push(final_);
+}
+
 /// O texto de uma tarefa nova, e onde ela vai morar.
 ///
 /// Não grava: a GUI e a TUI gravam (é a pessoa criando), o CLI propõe (é
@@ -122,10 +163,7 @@ pub fn handle_montar_tarefa(
     if titulo.trim().is_empty() {
         return Err("a tarefa precisa de um título".to_string());
     }
-    let pasta = Path::new(&vault_path).join(projeto::pasta_das_tarefas(&slug));
-    let existentes: Vec<String> = std::fs::read_dir(&pasta)
-        .map(|it| it.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect())
-        .unwrap_or_default();
+    let existentes = nomes_ocupados(&vault_path, &projeto::pasta_das_tarefas(&slug));
     let numero = projeto::proximo_numero(&existentes);
     let caminho = projeto::caminho_da_tarefa(&slug, numero, &titulo);
     Ok((caminho, projeto::montar_tarefa(&slug, &titulo, &corpo, &hoje)))
@@ -528,10 +566,7 @@ pub fn handle_propor_tarefas(
             projeto::CABECALHO_DE_TAREFA
         ));
     }
-    let pasta = Path::new(&vault_path).join(projeto::pasta_das_tarefas(&slug));
-    let existentes: Vec<String> = std::fs::read_dir(&pasta)
-        .map(|it| it.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect())
-        .unwrap_or_default();
+    let existentes = nomes_ocupados(&vault_path, &projeto::pasta_das_tarefas(&slug));
     let primeiro = projeto::proximo_numero(&existentes);
     let hoje = quando.split_whitespace().next().unwrap_or("").to_string();
     let lote = format!("tarefas-{slug}-{}", anotadinho_core::fluxo::slug_de_titulo(&quando));
@@ -1517,6 +1552,92 @@ mod testes {
         assert!(!Path::new(&v).join("pages/projetos/saas/tarefas/003-banco.md").exists());
         let conteudo = &props.iter().find(|p| p.alvo.ends_with("003-banco.md")).unwrap().conteudo;
         assert_eq!(Tarefa::ler(&props[0].alvo, conteudo).unwrap().etapa, EtapaTarefa::Ideia);
+    }
+
+    fn propor_uma(v: &str, titulo: &str) -> String {
+        crate::handle_propor_tarefa(v.into(), "saas".into(), titulo.into(), String::new(), None, vec![], None, AGORA.into(), None, "mcp".into())
+            .unwrap()
+    }
+
+    fn numeros_propostos(v: &str) -> Vec<u32> {
+        let mut n: Vec<u32> = crate::handle_listar_propostas(v.into())
+            .unwrap()
+            .iter()
+            .filter_map(|p| anotadinho_core::projeto::numero_do_caminho(&p.alvo))
+            .collect();
+        n.sort();
+        n
+    }
+
+    #[test]
+    fn propostas_pendentes_ocupam_o_numero() {
+        // O agente propõe uma por vez, e as três nasciam 003 (ciclo 534).
+        let (_g, _r, v, _) = montar(2);
+        for titulo in ["Banco", "Login", "Tela"] {
+            propor_uma(&v, titulo);
+        }
+        assert_eq!(numeros_propostos(&v), [3, 4, 5]);
+        handle_propor_tarefas(v.clone(), "saas".into(), "## Tarefa: Outra\nx\n".into(), AGORA.into()).unwrap();
+        assert_eq!(numeros_propostos(&v), [3, 4, 5, 6]);
+        let criada = handle_criar_tarefa(v.clone(), "saas".into(), "À mão".into(), "2026-10-21".into()).unwrap();
+        assert_eq!(anotadinho_core::projeto::numero_do_caminho(&criada), Some(7), "{criada}");
+    }
+
+    #[test]
+    fn propostas_de_sprint_pendentes_ocupam_o_numero() {
+        let (_g, _r, v, _) = montar(0);
+        for nome in ["Um", "Dois"] {
+            crate::handle_propor_sprint(v.clone(), "saas".into(), nome.into(), String::new(), None, None, AGORA.into(), "mcp".into()).unwrap();
+        }
+        assert_eq!(numeros_propostos(&v), [1, 2]);
+    }
+
+    /// Uma proposta como as de antes do conserto: número já ocupado.
+    fn proposta_com_alvo(v: &str, id: &str, alvo: &str, lote: Option<&str>) {
+        let conteudo = anotadinho_core::projeto::montar_tarefa("saas", id, "", "2026-10-21");
+        let mut p = proposta_nova(v, "mcp", alvo.into(), conteudo, String::new(), AGORA.into(), lote.map(String::from));
+        p.id = id.into();
+        crate::handle_propor(v.into(), p).unwrap();
+    }
+
+    #[test]
+    fn aplicar_com_numero_ocupado_renumera() {
+        let (_g, _r, v, _) = montar(0);
+        let pasta = "pages/projetos/saas/tarefas";
+        for (id, lote) in [("a", None), ("b", None), ("c", Some("l")), ("d", Some("l"))] {
+            proposta_com_alvo(&v, id, &format!("{pasta}/001-{id}.md"), lote);
+        }
+        assert_eq!(crate::handle_aplicar_proposta(v.clone(), "a".into()).unwrap(), format!("{pasta}/001-a.md"));
+        let b = crate::handle_aplicar_proposta(v.clone(), "b".into()).unwrap();
+        let lote = crate::handle_aplicar_lote(v.clone(), "l".into()).unwrap();
+        let mut numeros: Vec<u32> = [vec![1, anotadinho_core::projeto::numero_do_caminho(&b).unwrap()], lote.iter().filter_map(|c| anotadinho_core::projeto::numero_do_caminho(c)).collect()].concat();
+        numeros.sort();
+        numeros.dedup();
+        assert_eq!(numeros.len(), 4, "{b} {lote:?}");
+        assert!(Path::new(&v).join(&b).exists());
+    }
+
+    #[test]
+    fn numeros_repetidos_no_vault_viram_aviso() {
+        let (_g, _r, v, _) = montar(1);
+        let repetida = "pages/projetos/saas/tarefas/001-gemea.md";
+        handle_write_page(v.clone(), repetida.into(), anotadinho_core::projeto::montar_tarefa("saas", "Gêmea", "", "2026-10-21")).unwrap();
+        let avisos = handle_estado_do_projeto(v, "saas".into()).unwrap().avisos;
+        assert!(avisos.iter().any(|a| a.contains("001") && a.contains("gemea")), "{avisos:?}");
+    }
+
+    #[test]
+    fn pagina_nova_nunca_passa_por_cima_e_proposta_nao_some() {
+        let (_g, _r, v, _) = montar(0);
+        let a = crate::handle_criar_pagina_nova(v.clone(), "pages/conversas/c.md".into(), "primeira\n".into()).unwrap();
+        let b = crate::handle_criar_pagina_nova(v.clone(), "pages/conversas/c.md".into(), "segunda\n".into()).unwrap();
+        assert_eq!((a.as_str(), b.as_str()), ("pages/conversas/c.md", "pages/conversas/c-2.md"));
+        assert!(handle_read_page(v.clone(), a).unwrap().contains("primeira"));
+        for texto in ["um\n", "dois\n"] {
+            let p = proposta_nova(&v, "mcp", "pages/x.md".into(), texto.into(), String::new(), AGORA.into(), None);
+            crate::handle_propor(v.clone(), p).unwrap();
+        }
+        assert_eq!(crate::handle_listar_propostas(v).unwrap().len(), 2);
     }
 
     #[test]

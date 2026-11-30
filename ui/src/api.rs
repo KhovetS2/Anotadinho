@@ -572,6 +572,17 @@ pub async fn create_page_with_type(
 }
 
 /// Grava o conteúdo de uma página no disco.
+pub async fn criar_pagina_nova(vault_path: &str, page_path: &str, content: &str) -> Result<String, String> {
+    chamar_texto(
+        "criar_pagina_nova",
+        Args::novo()
+            .texto("vaultPath", vault_path)
+            .texto("pagePath", page_path)
+            .texto("content", content),
+    )
+    .await
+}
+
 pub async fn write_page(vault_path: &str, page_path: &str, content: &str) -> Result<(), String> {
     chamar_sem_retorno(
         "write_page",

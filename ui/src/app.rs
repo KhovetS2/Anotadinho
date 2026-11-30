@@ -1039,7 +1039,7 @@ pub fn app() -> Html {
                     "pages/conversas/{}.md",
                     anotadinho_core::conversa::nome_de_arquivo(&carimbo)
                 );
-                if api::write_page(&vault, &path, &md).await.is_ok() {
+                if let Ok(path) = api::criar_pagina_nova(&vault, &path, &md).await {
                     list_version.set(*list_version + 1);
                     on_page_selected.emit(PageMeta {
                         path,
@@ -1171,7 +1171,7 @@ pub fn app() -> Html {
                     "pages/conversas/{}.md",
                     anotadinho_core::conversa::nome_de_arquivo(&carimbo)
                 );
-                if api::write_page(&vault, &path, &md).await.is_ok() {
+                if let Ok(path) = api::criar_pagina_nova(&vault, &path, &md).await {
                     pergunta_inicial.set(Some(
                         crate::components::conversa_view::PerguntaInicial {
                             conversa: path.clone(),

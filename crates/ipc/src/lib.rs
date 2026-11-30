@@ -1233,10 +1233,40 @@ pub fn handle_propor(
     let pasta = raiz.join(anotadinho_core::proposta::PASTA);
     std::fs::create_dir_all(&pasta)
         .map_err(|e| format!("erro criando {}: {e}", pasta.display()))?;
+    // O id é alvo + segundo: duas propostas da mesma página no mesmo
+    // segundo caíam no mesmo arquivo, e a primeira sumia (ciclo 534).
+    let mut proposta = proposta;
+    let base = proposta.id.clone();
+    let mut n = 1;
+    while raiz.join(proposta.arquivo()).exists() {
+        n += 1;
+        proposta.id = format!("{base}-{n}");
+    }
     let arquivo = raiz.join(proposta.arquivo());
     let json = serde_json::to_string_pretty(&proposta).map_err(|e| e.to_string())?;
     std::fs::write(&arquivo, json).map_err(|e| format!("erro gravando proposta: {e}"))?;
     Ok(proposta.id)
+}
+
+/// Cria uma página SEM passar por cima de nenhuma (ciclo 534): com o
+/// nome ocupado, vira `-2`, `-3`… Devolve o caminho usado.
+///
+/// Pra quem inventa o nome sozinho — conversa (carimbo por minuto), spec
+/// tirada de uma resposta (título repetido). Gravar direto apagava a
+/// anterior.
+pub fn handle_criar_pagina_nova(vault_path: String, page_path: String, content: String) -> Result<String, String> {
+    let (base, ext) = match page_path.rsplit_once('.') {
+        Some((b, e)) if !e.contains('/') => (b.to_string(), format!(".{e}")),
+        _ => (page_path.clone(), String::new()),
+    };
+    let mut caminho = page_path.clone();
+    let mut n = 1;
+    while std::path::Path::new(&vault_path).join(&caminho).exists() {
+        n += 1;
+        caminho = format!("{base}-{n}{ext}");
+    }
+    handle_write_page(vault_path, caminho.clone(), content)?;
+    Ok(caminho)
 }
 
 /// As permissões de escrita do agente (ciclo 405). Sem arquivo, o padrão.
@@ -1299,7 +1329,7 @@ pub fn handle_aplicar_proposta(vault_path: String, id: String) -> Result<String,
     let arquivo = raiz.join(format!("{}/{id}.json", anotadinho_core::proposta::PASTA));
     let texto =
         std::fs::read_to_string(&arquivo).map_err(|_| format!("proposta {id} não existe"))?;
-    let proposta: anotadinho_core::proposta::Proposta =
+    let mut proposta: anotadinho_core::proposta::Proposta =
         serde_json::from_str(&texto).map_err(|e| format!("proposta ilegível: {e}"))?;
 
     let existe = raiz.join(&proposta.alvo).exists();
@@ -1334,6 +1364,7 @@ pub fn handle_aplicar_proposta(vault_path: String, id: String) -> Result<String,
         let _ = std::fs::remove_file(&arquivo);
         return Ok(proposta.alvo);
     }
+    renumerar_se_ocupado(&vault_path, &mut proposta, &mut Vec::new());
     let vault = VaultIo::open(&vault_path);
     vault
         .write_page(&proposta.alvo, &proposta.conteudo)
@@ -1356,7 +1387,7 @@ pub fn handle_aplicar_proposta_parcial(
     let arquivo = raiz.join(format!("{}/{id}.json", anotadinho_core::proposta::PASTA));
     let texto =
         std::fs::read_to_string(&arquivo).map_err(|_| format!("proposta {id} não existe"))?;
-    let proposta: anotadinho_core::proposta::Proposta =
+    let mut proposta: anotadinho_core::proposta::Proposta =
         serde_json::from_str(&texto).map_err(|e| format!("proposta ilegível: {e}"))?;
     let existe = raiz.join(&proposta.alvo).exists();
     if let Some(r) = proposta.validar(existe) {
@@ -1367,6 +1398,7 @@ pub fn handle_aplicar_proposta_parcial(
     if !permissoes.pode_propor(&proposta.alvo) {
         return Err(permissoes.motivo(&proposta.alvo));
     }
+    renumerar_se_ocupado(&vault_path, &mut proposta, &mut Vec::new());
     let vault = VaultIo::open(&vault_path);
     vault
         .write_page(&proposta.alvo, &conteudo)
@@ -1390,7 +1422,7 @@ pub fn handle_aplicar_proposta_parcial(
 pub fn handle_aplicar_lote(vault_path: String, lote: String) -> Result<Vec<String>, String> {
     let raiz = std::path::Path::new(&vault_path);
     let todas = handle_listar_propostas(vault_path.clone())?;
-    let do_lote: Vec<anotadinho_core::proposta::Proposta> =
+    let mut do_lote: Vec<anotadinho_core::proposta::Proposta> =
         todas.into_iter().filter(|p| p.lote.as_deref() == Some(lote.as_str())).collect();
     if do_lote.is_empty() {
         return Err(format!("lote {lote} não existe"));
@@ -1405,6 +1437,10 @@ pub fn handle_aplicar_lote(vault_path: String, lote: String) -> Result<Vec<Strin
         if !permissoes.pode_propor(&p.alvo) {
             return Err(permissoes.motivo(&p.alvo));
         }
+    }
+    let mut escolhidos = Vec::new();
+    for p in &mut do_lote {
+        renumerar_se_ocupado(&vault_path, p, &mut escolhidos);
     }
     // 2. O que havia antes, pra poder voltar.
     let antes: Vec<(String, Option<String>)> = do_lote

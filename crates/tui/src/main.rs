@@ -5,7 +5,7 @@
 
 use anotadinho_ipc::{
     handle_create_page_typed, handle_delete_page, handle_list_pages, handle_open_today_journal, handle_read_page_versioned,
-    handle_scan_vault, handle_write_page, handle_write_page_checked,
+    handle_criar_pagina_nova, handle_scan_vault, handle_write_page, handle_write_page_checked,
 };
 use anotadinho_tui::app::especiais::{self, TipoEspecial};
 use anotadinho_tui::app::{Pedido, Preferencias};
@@ -870,10 +870,13 @@ fn conversa_do_fluxo(estado: &mut Estado, vault: &str, pagina: &str, alterar: bo
             let carimbo = agora_local();
             let md = anotadinho_core::conversa::montar_pagina(&titulo, Some(pagina), &[pagina.to_string()]);
             let path = format!("pages/conversas/{}.md", anotadinho_core::conversa::nome_de_arquivo(&carimbo));
-            if let Err(e) = handle_write_page(vault.to_string(), path.clone(), md) {
-                estado.aviso = Some(format!("não criou a conversa: {e}"));
-                return;
-            }
+            let path = match handle_criar_pagina_nova(vault.to_string(), path, md) {
+                Ok(p) => p,
+                Err(e) => {
+                    estado.aviso = Some(format!("não criou a conversa: {e}"));
+                    return;
+                }
+            };
             if let Ok(p) = handle_list_pages(vault.to_string()) {
                 estado.atualizar_paginas(p);
             }
@@ -1050,10 +1053,13 @@ fn disparar_gatilhos(
         let path = format!("pages/conversas/{}.md", anotadinho_core::conversa::nome_de_arquivo(&format!("gatilho-{nome}-{agora}")));
         let titulo = format!("Gatilho: {nome}");
         let md = anotadinho_core::conversa::montar_pagina(&titulo, None, &[]);
-        if let Err(e) = handle_write_page(vault.to_string(), path.clone(), md) {
-            estado.aviso = Some(format!("gatilho {nome}: não criou a conversa: {e}"));
-            continue;
-        }
+        let path = match handle_criar_pagina_nova(vault.to_string(), path, md) {
+            Ok(p) => p,
+            Err(e) => {
+                estado.aviso = Some(format!("gatilho {nome}: não criou a conversa: {e}"));
+                continue;
+            }
+        };
         gatilho::marcar(&mut g.lista[i], &agora);
         if let Err(e) = anotadinho_ipc::handle_gravar_gatilhos(vault.to_string(), g.lista.clone()) {
             estado.aviso = Some(format!("gatilho {nome}: não gravou o disparo: {e}"));
@@ -1752,8 +1758,8 @@ fn atender(estado: &mut Estado, vault: &str, trabalhos: &mut Trabalhos, fila: &m
                     }
                     decidido(estado, vault, r);
                 }
-                Pedido::CriarPagina { path, conteudo } => match handle_write_page(vault.to_string(), path.clone(), conteudo) {
-                    Ok(()) => {
+                Pedido::CriarPagina { path, conteudo } => match handle_criar_pagina_nova(vault.to_string(), path, conteudo) {
+                    Ok(path) => {
                         recarregar(estado);
                         abrir(estado, vault, &path);
                     }
@@ -1962,8 +1968,8 @@ fn atender(estado: &mut Estado, vault: &str, trabalhos: &mut Trabalhos, fila: &m
                         "---\ntitle: {titulo}\ntype: contexto\n---\n\nO que o agente precisa saber:\n\n{corpo}"
                     );
                     let path = format!("pages/contextos/{}.md", anotadinho_core::fluxo::slug_de_titulo(&titulo));
-                    match handle_write_page(vault.to_string(), path.clone(), md) {
-                        Ok(()) => {
+                    match handle_criar_pagina_nova(vault.to_string(), path, md) {
+                        Ok(path) => {
                             recarregar(estado);
                             // A conversa passa a ter UM anexo: o recorte.
                             if let Some(c) = estado.conversa.as_mut() {
@@ -2119,10 +2125,13 @@ fn atender(estado: &mut Estado, vault: &str, trabalhos: &mut Trabalhos, fila: &m
                     let hoje = hoje_local();
                     let md = fluxo::montar_pagina(Artefato::Execucao, &titulo, &texto, Some(&conversa), &hoje);
                     let path = format!("{}/{}.md", Artefato::Execucao.pasta(), fluxo::slug_de_titulo(&titulo));
-                    if let Err(e) = handle_write_page(vault.to_string(), path.clone(), md) {
-                        estado.aviso = Some(format!("não criou a execução: {e}"));
-                        continue;
-                    }
+                    let path = match handle_criar_pagina_nova(vault.to_string(), path, md) {
+                        Ok(p) => p,
+                        Err(e) => {
+                            estado.aviso = Some(format!("não criou a execução: {e}"));
+                            continue;
+                        }
+                    };
                     recarregar(estado);
                     let mut anexos = estado.conversa.as_ref().map(|c| c.anexos.clone()).unwrap_or_default();
                     if !anexos.contains(&path) {

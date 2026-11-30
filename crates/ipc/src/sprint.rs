@@ -42,9 +42,7 @@ pub fn handle_sprints_do_projeto(vault_path: String, slug: String) -> Result<Vec
 }
 
 fn nomes_na_pasta(vault_path: &str, pasta: &str) -> Vec<String> {
-    std::fs::read_dir(Path::new(vault_path).join(pasta))
-        .map(|it| it.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect())
-        .unwrap_or_default()
+    crate::nomes_ocupados(vault_path, pasta)
 }
 
 /// O que já existe no projeto, pra o plano numerar sem colidir.

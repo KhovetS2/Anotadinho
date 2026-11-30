@@ -187,6 +187,21 @@ pub fn avisos(sprints: &[Sprint], tarefas: &[Tarefa]) -> Vec<String> {
         let nomes: Vec<String> = ativas.iter().map(|s| format!("{} ({})", s.nome, s.numero)).collect();
         fora.push(format!("mais de uma sprint ativa: {} — o quadro mostra a mais recente", nomes.join(", ")));
     }
+    // Número repetido (ciclo 534): a conversa da tarefa é `tarefa-NNN.md`,
+    // então as duas dividem o chat. O app não renumera sozinho — as
+    // dependências citam o número, e só a pessoa sabe qual era qual.
+    for (o_que, itens) in [
+        ("tarefas", tarefas.iter().map(|t| (t.projeto.as_str(), t.numero, t.caminho.as_str())).collect::<Vec<_>>()),
+        ("sprints", sprints.iter().map(|s| (s.projeto.as_str(), s.numero, s.caminho.as_str())).collect()),
+    ] {
+        let mut por_numero: std::collections::BTreeMap<(&str, u32), Vec<&str>> = Default::default();
+        for (projeto, numero, caminho) in itens {
+            por_numero.entry((projeto, numero)).or_default().push(caminho.rsplit('/').next().unwrap_or(caminho));
+        }
+        for ((_, numero), nomes) in por_numero.into_iter().filter(|(_, n)| n.len() > 1) {
+            fora.push(format!("{o_que} com o mesmo número {numero:03}: {} — renumere o arquivo", nomes.join(", ")));
+        }
+    }
     // O mesmo `O(tarefas × sprints)` do recorte (ciclo 474).
     let existentes: std::collections::HashSet<(&str, u32)> = sprints.iter().map(|s| (s.projeto.as_str(), s.numero)).collect();
     for t in tarefas {

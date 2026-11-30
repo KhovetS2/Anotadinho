@@ -642,10 +642,13 @@ pub fn conversa_view(props: &ConversaViewProps) -> Html {
                             "pages/contextos/{}.md",
                             anotadinho_core::fluxo::slug_de_titulo(&nome)
                         );
-                        if let Err(e) = api::write_page(&vault_path, &destino, &md).await {
-                            erro.set(Some(e));
-                            return;
-                        }
+                        let destino = match api::criar_pagina_nova(&vault_path, &destino, &md).await {
+                            Ok(d) => d,
+                            Err(e) => {
+                                erro.set(Some(e));
+                                return;
+                            }
+                        };
                         // A conversa passa a ter UM anexo: o recorte.
                         let novo = vec![destino.clone()];
                         anexos.set(novo.clone());
@@ -893,10 +896,13 @@ pub fn conversa_view(props: &ConversaViewProps) -> Html {
                     &hoje,
                 );
                 let path = format!("{}/{}.md", artefato.pasta(), fluxo::slug_de_titulo(&titulo));
-                if let Err(e) = api::write_page(&vault_path, &path, &md).await {
-                    erro.set(Some(format!("não consegui criar a página: {e}")));
-                    return;
-                }
+                let path = match api::criar_pagina_nova(&vault_path, &path, &md).await {
+                    Ok(p) => p,
+                    Err(e) => {
+                        erro.set(Some(format!("não consegui criar a página: {e}")));
+                        return;
+                    }
+                };
 
                 // Spec e proposta são para LER e decidir: abre a página.
                 if artefato != Artefato::Execucao {

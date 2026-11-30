@@ -406,7 +406,7 @@ pub fn e_caminho_de_tarefa(caminho: &str) -> bool {
 }
 
 /// O número no começo do nome do arquivo (`007-login.md` → 7).
-pub(crate) fn numero_do_caminho(caminho: &str) -> Option<u32> {
+pub fn numero_do_caminho(caminho: &str) -> Option<u32> {
     let nome = caminho.rsplit('/').next()?;
     let digitos: String = nome.chars().take_while(|c| c.is_ascii_digit()).collect();
     digitos.parse().ok()
