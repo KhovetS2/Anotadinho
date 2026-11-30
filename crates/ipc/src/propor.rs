@@ -40,6 +40,38 @@ pub(crate) fn apagar(vault: &str, id: &str) -> bool {
     std::fs::remove_file(arquivo(vault, id, "json")).is_ok()
 }
 
+/// Leva a fila junto quando páginas mudam de lugar (ciclo 538): alvo,
+/// origem, conteúdo e a base guardada passam a falar do nome novo.
+pub(crate) fn mudar_de_lugar(
+    vault: &str,
+    destino: &dyn Fn(&str) -> String,
+    reescrever: &dyn Fn(&str, &str) -> String,
+) -> Result<(), String> {
+    for mut p in ler_todas(vault)? {
+        // A própria proposta de mover não se reescreve.
+        if p.operacao == Operacao::Mover {
+            continue;
+        }
+        let base = ler_base(vault, &p.id);
+        let alvo = destino(&p.alvo);
+        let conteudo = reescrever(&alvo, &p.conteudo);
+        let base_nova = base.as_deref().map(|b| reescrever(&alvo, b));
+        if alvo == p.alvo && conteudo == p.conteudo && base_nova == base {
+            continue;
+        }
+        p.alvo = alvo;
+        p.conteudo = conteudo;
+        gravar(vault, &p, base_nova.as_deref())?;
+    }
+    Ok(())
+}
+
+/// Uma mudança que só move: a página vai como estiver na hora, e não como
+/// estava quando a proposta foi escrita.
+pub(crate) fn so_move(vault: &str, p: &Proposta) -> bool {
+    ler_base(vault, &p.id).is_some_and(|b| b == p.conteudo)
+}
+
 /// As propostas como estão gravadas.
 pub(crate) fn ler_todas(vault: &str) -> Result<Vec<Proposta>, String> {
     let pasta = Path::new(vault).join(PASTA);
@@ -164,7 +196,8 @@ fn conferir(vault: &str, proposta: &Proposta) -> Result<(), String> {
 fn propor_travado(vault: &str, mut proposta: Proposta, refazer: bool) -> Result<Proposto, String> {
     conferir(vault, &proposta)?;
     if proposta.operacao == Operacao::Mover {
-        return nova(vault, &mut proposta, None);
+        let origem = proposta.origem.as_deref().and_then(|o| std::fs::read_to_string(Path::new(vault).join(o)).ok());
+        return nova(vault, &mut proposta, origem.as_deref());
     }
     let disco = std::fs::read_to_string(Path::new(vault).join(&proposta.alvo)).ok();
     let Some(mut pendente) = pendente_para(vault, &proposta.alvo, proposta.lote.as_deref())? else {

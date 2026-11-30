@@ -418,6 +418,15 @@ fn chamar(vault: &str, id: Value, params: Option<&Value>) -> Value {
                 Err(e) => texto_erro(id, e),
             }
         }
+        "propor_renumeracao" => {
+            let lote = Some(arg_str("lote")).filter(|l| !l.trim().is_empty());
+            // O modelo manda o número como número ou como texto.
+            let numero = args.get("numero").and_then(|v| v.as_u64().or_else(|| v.as_str()?.trim().parse().ok())).map(|n| n as u32);
+            match anotadinho_ipc::handle_propor_renumeracao(vault.to_string(), arg_str("tarefa"), numero, arg_str("motivo"), "mcp".into(), crate::agora_legivel(), lote) {
+                Ok(id_p) => texto(id, format!("proposta {id_p} criada. NADA mudou — aguarda revisão humana.")),
+                Err(e) => texto_erro(id, e),
+            }
+        }
         "onde_posso_escrever" => match anotadinho_ipc::handle_ler_permissoes(vault.to_string()) {
             Ok(p) => texto(id, serde_json::to_string_pretty(&p).unwrap_or_default()),
             Err(e) => texto_erro(id, e),

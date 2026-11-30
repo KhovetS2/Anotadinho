@@ -1288,6 +1288,17 @@ fn atender(estado: &mut Estado, vault: &str, trabalhos: &mut Trabalhos, fila: &m
                     Ok(()) => carregar_especial(estado, vault, TipoEspecial::Projeto),
                     Err(e) => estado.aviso = Some(e),
                 },
+                Pedido::RenumerarTarefa { caminho, numero } => match anotadinho_ipc::handle_renumerar_tarefa(vault.to_string(), caminho, numero) {
+                    Ok(r) => {
+                        let mut aviso = format!("tarefa agora é a {:03}", r.numero);
+                        for a in &r.avisos {
+                            aviso.push_str(&format!(" · {a}"));
+                        }
+                        estado.aviso = Some(aviso);
+                        carregar_especial(estado, vault, TipoEspecial::Projeto);
+                    }
+                    Err(e) => estado.aviso = Some(e),
+                },
                 Pedido::PrazoDaTarefa { caminho, prazo } => match anotadinho_ipc::handle_prazo_da_tarefa(vault.to_string(), caminho, prazo) {
                     Ok(()) => carregar_especial(estado, vault, TipoEspecial::Projeto),
                     Err(e) => estado.aviso = Some(e),

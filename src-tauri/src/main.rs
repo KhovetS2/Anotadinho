@@ -769,6 +769,11 @@ fn prazo_da_tarefa(vault_path: String, caminho: String, prazo: Option<String>) -
 }
 
 #[tauri::command]
+fn renumerar_tarefa(vault_path: String, caminho: String, numero: Option<u32>) -> Result<anotadinho_ipc::Renumerada, String> {
+    anotadinho_ipc::handle_renumerar_tarefa(vault_path, caminho, numero)
+}
+
+#[tauri::command]
 fn mudancas_da_tarefa(vault_path: String, caminho: String) -> Result<anotadinho_ipc::repositorio::Mudancas, String> {
     anotadinho_ipc::handle_mudancas_da_tarefa(vault_path, caminho)
 }
@@ -1708,6 +1713,7 @@ fn main() {
             prioridade_da_tarefa,
             dependencias_da_tarefa,
             mudancas_da_tarefa,
+            renumerar_tarefa,
             alternar_item_da_tarefa,
             comentar_tarefa,
             anexar_na_tarefa,

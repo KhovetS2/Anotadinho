@@ -678,6 +678,7 @@ pub fn menu_de_detalhes(e: &Estado, caminho: &str) -> Option<Modal> {
     if t.checklist.is_empty() {
         itens.push(Item::novo(" ", "Nenhum critério: escreva-os na página", format!("pagina\u{0}{c}")));
     }
+    itens.push(Item::novo("№", format!("Número: {:03}", t.numero), format!("numero\u{0}{c}")));
     let tags = t.tags.join(", ");
     itens.push(Item::novo("#", if tags.is_empty() { "Tags…".to_string() } else { format!("Tags: {tags}") }, format!("tags\u{0}{c}\u{0}{tags}")));
     let prazo = t.prazo.clone().unwrap_or_default();

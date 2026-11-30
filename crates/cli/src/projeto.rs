@@ -113,6 +113,24 @@ pub(crate) enum SprintCommand {
 /// Operações sobre tarefas.
 #[derive(Subcommand)]
 pub(crate) enum TarefaCommand {
+    /// Propõe trocar o número de uma tarefa; aplicada, a conversa, o
+    /// `depende:` e os links vão junto.
+    Renumerar {
+        /// Página da tarefa.
+        page_path: String,
+        /// Número novo. Omitido: o próximo livre.
+        #[arg(long)]
+        para: Option<u32>,
+        /// Por que.
+        #[arg(long, default_value = "")]
+        motivo: String,
+        /// Quem propôs.
+        #[arg(long, default_value = "agente")]
+        autor: String,
+        /// Lote, pra várias trocas numa decisão só.
+        #[arg(long)]
+        lote: Option<String>,
+    },
     /// Propõe uma tarefa nova, em `ideia`.
     Nova {
         /// Slug do projeto.
@@ -385,6 +403,10 @@ pub(crate) fn run_tarefa(vault: &str, action: TarefaCommand) -> Result<(), Strin
             }
             let motivo = if motivo.trim().is_empty() { format!("tarefa nova: {}", titulo.trim()) } else { motivo };
             let id = crate::propor_conteudo(vault, caminho, conteudo, motivo, autor, lote)?;
+            println!("{id}");
+        }
+        TarefaCommand::Renumerar { page_path, para, motivo, autor, lote } => {
+            let id = anotadinho_ipc::handle_propor_renumeracao(vault.to_string(), page_path, para, motivo, autor, crate::agora_legivel(), lote)?;
             println!("{id}");
         }
         TarefaCommand::Mudancas { page_path, resumo } => {

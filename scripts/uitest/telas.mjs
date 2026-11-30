@@ -613,6 +613,50 @@ telas.push({
   },
 });
 
+// ── trocar o número da tarefa (538) ────────────────────────────────
+
+telas.push({
+  nome: "projeto: duas tarefas com o mesmo número, e trocar o de uma pelo preview (538)",
+  async fn(bridge, ctx) {
+    const fs = await import("node:fs");
+    const slug = "uitest-numero";
+    const raiz = `${ctx.vault}/pages/projetos/${slug}`;
+    const CARTAO = (n) => `document.querySelector('.projeto__cartao[data-tarefa$="${n}.md"]')`;
+    const teclar = (tecla) => bridge.js(`(document.querySelector('.tarefa-detalhes__numero-novo')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: '${tecla}', bubbles: true })), true)`);
+    try {
+      fs.mkdirSync(`${raiz}/tarefas`, { recursive: true });
+      fs.writeFileSync(`${raiz}/projeto.md`, `---\ntitle: ${slug}\ntype: projeto\nprojeto: ${slug}\n---\n`);
+      for (const nome of ["um", "dois"]) {
+        fs.writeFileSync(`${raiz}/tarefas/001-${nome}.md`, `---\ntitle: Tarefa ${nome}\ntype: tarefa\nprojeto: ${slug}\nstatus: ideia\n---\n# Tarefa ${nome}\n`);
+      }
+      await recarregarEstavel(bridge);
+      await abrirPastaDe(bridge, `projetos/${slug}`);
+      await clicar(bridge, `.sidebar-folder[data-pasta="pages/projetos/${slug}"] > .sidebar-folder__body > .sidebar-list > .sidebar-item .sidebar-item__title`, "a página do projeto");
+      await esperar(bridge, `!!${CARTAO("001-dois")}`, "o cartão");
+      await esperar(bridge, "document.querySelector('.projeto__avisos')?.textContent.includes('mesmo número 001')", "o aviso do número repetido");
+
+      await bridge.js(`(${CARTAO("001-dois")}.click(), true)`);
+      await clicar(bridge, "button.tarefa-detalhes__numero", "o número no preview");
+      await esperar(bridge, "!!document.querySelector('.tarefa-detalhes__numero-novo')", "o campo do número");
+      await teclar("Escape");
+      await esperar(bridge, "!document.querySelector('.tarefa-detalhes__numero-novo') && !!document.querySelector('.tarefa-detalhes')", "Esc desiste sem fechar o preview", 3000);
+
+      // Vazio: o próximo livre.
+      await clicar(bridge, "button.tarefa-detalhes__numero", "o número de novo");
+      await esperar(bridge, "!!document.querySelector('.tarefa-detalhes__numero-novo')", "o campo do número");
+      await teclar("Enter");
+      await esperar(bridge, "document.querySelector('button.tarefa-detalhes__numero')?.textContent.trim() === '002'", "o preview seguir a tarefa renumerada", 8000);
+      ctx.assert(fs.existsSync(`${raiz}/tarefas/002-dois.md`), "o arquivo não mudou de nome");
+      ctx.assert(!fs.existsSync(`${raiz}/tarefas/001-dois.md`), "o nome antigo ficou");
+      await esperar(bridge, "!document.querySelector('.projeto__avisos')?.textContent.includes('mesmo número')", "o aviso sumir", 8000);
+    } finally {
+      fs.rmSync(raiz, { recursive: true, force: true });
+      await recarregarEstavel(bridge);
+    }
+  },
+});
+
 // ── casca (533) ────────────────────────────────────────────────────
 
 telas.push({

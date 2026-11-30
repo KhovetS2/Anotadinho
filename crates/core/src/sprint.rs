@@ -190,16 +190,16 @@ pub fn avisos(sprints: &[Sprint], tarefas: &[Tarefa]) -> Vec<String> {
     // Número repetido (ciclo 534): a conversa da tarefa é `tarefa-NNN.md`,
     // então as duas dividem o chat. O app não renumera sozinho — as
     // dependências citam o número, e só a pessoa sabe qual era qual.
-    for (o_que, itens) in [
-        ("tarefas", tarefas.iter().map(|t| (t.projeto.as_str(), t.numero, t.caminho.as_str())).collect::<Vec<_>>()),
-        ("sprints", sprints.iter().map(|s| (s.projeto.as_str(), s.numero, s.caminho.as_str())).collect()),
+    for (o_que, saida, itens) in [
+        ("tarefas", "troque o número de uma nos detalhes dela", tarefas.iter().map(|t| (t.projeto.as_str(), t.numero, t.caminho.as_str())).collect::<Vec<_>>()),
+        ("sprints", "renumere o arquivo", sprints.iter().map(|s| (s.projeto.as_str(), s.numero, s.caminho.as_str())).collect()),
     ] {
         let mut por_numero: std::collections::BTreeMap<(&str, u32), Vec<&str>> = Default::default();
         for (projeto, numero, caminho) in itens {
             por_numero.entry((projeto, numero)).or_default().push(caminho.rsplit('/').next().unwrap_or(caminho));
         }
         for ((_, numero), nomes) in por_numero.into_iter().filter(|(_, n)| n.len() > 1) {
-            fora.push(format!("{o_que} com o mesmo número {numero:03}: {} — renumere o arquivo", nomes.join(", ")));
+            fora.push(format!("{o_que} com o mesmo número {numero:03}: {} — {saida}", nomes.join(", ")));
         }
     }
     // O mesmo `O(tarefas × sprints)` do recorte (ciclo 474).

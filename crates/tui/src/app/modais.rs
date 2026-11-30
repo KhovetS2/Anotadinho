@@ -49,6 +49,7 @@ pub enum Pedido {
     AlternarItemDaTarefa { caminho: String, indice: usize },
     TagsDaTarefa { caminho: String, tags: Vec<String> },
     PrazoDaTarefa { caminho: String, prazo: Option<String> },
+    RenumerarTarefa { caminho: String, numero: Option<u32> },
     /// A prioridade e as dependências (ciclo 514), os handlers do 513.
     PrioridadeDaTarefa { caminho: String, prioridade: Option<String> },
     DependenciasDaTarefa { caminho: String, depende: Vec<String> },
@@ -624,6 +625,8 @@ pub enum AcaoDaEntrada {
     TagsDaTarefa(String),
     /// O prazo da tarefa. Vazio tira.
     PrazoDaTarefa(String),
+    /// O número novo de uma tarefa (ciclo 538).
+    NumeroDaTarefa(String),
     /// Um comentário na tarefa.
     ComentarTarefa(String),
     /// O caminho de um arquivo pra anexar na tarefa: a TUI não tem
@@ -1245,6 +1248,7 @@ pub fn tecla(e: &mut Estado, tecla: &str) {
                                 }
                             }
                         }
+                        "numero" => e.modal = Some(entrada("Número novo (vazio: o próximo livre)", String::new(), AcaoDaEntrada::NumeroDaTarefa(caminho))),
                         "tags" => e.modal = Some(entrada("Tags, separadas por vírgula (vazio tira todas)", resto.unwrap_or("").to_string(), AcaoDaEntrada::TagsDaTarefa(caminho))),
                         "prazo" => e.modal = Some(entrada("Prazo, AAAA-MM-DD (vazio tira)", resto.unwrap_or("").to_string(), AcaoDaEntrada::PrazoDaTarefa(caminho))),
                         "comentar" => e.modal = Some(entrada("Comentário", String::new(), AcaoDaEntrada::ComentarTarefa(caminho))),
@@ -1545,9 +1549,17 @@ pub fn tecla(e: &mut Estado, tecla: &str) {
             }
             // Vazio TAMBÉM é resposta aqui (ciclo 478): tira o prazo, ou
             // todas as tags. O ramo geral abaixo ignora o vazio.
-            "Enter" if matches!(acao, AcaoDaEntrada::TagsDaTarefa(_) | AcaoDaEntrada::PrazoDaTarefa(_)) => {
+            "Enter" if matches!(acao, AcaoDaEntrada::TagsDaTarefa(_) | AcaoDaEntrada::PrazoDaTarefa(_) | AcaoDaEntrada::NumeroDaTarefa(_)) => {
                 let t = campo.texto.trim().to_string();
                 e.pedidos.push(match acao {
+                    AcaoDaEntrada::NumeroDaTarefa(caminho) => match t.parse::<u32>() {
+                        Ok(n) => Pedido::RenumerarTarefa { caminho, numero: Some(n) },
+                        Err(_) if t.is_empty() => Pedido::RenumerarTarefa { caminho, numero: None },
+                        Err(_) => {
+                            e.aviso = Some(format!("\"{t}\" não é um número"));
+                            return;
+                        }
+                    },
                     AcaoDaEntrada::TagsDaTarefa(caminho) => Pedido::TagsDaTarefa {
                         caminho,
                         tags: t.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect(),
@@ -1581,6 +1593,7 @@ pub fn tecla(e: &mut Estado, tecla: &str) {
                         // Tratadas no ramo de cima, que aceita o vazio.
                         | AcaoDaEntrada::TagsDaTarefa(_)
                         | AcaoDaEntrada::PrazoDaTarefa(_)
+                        | AcaoDaEntrada::NumeroDaTarefa(_)
                         | AcaoDaEntrada::LimiteDeAgentes => return,
                     });
                 }

@@ -1203,6 +1203,8 @@ mod tests {
 // ── propostas de escrita (ciclo 204) ─────────────────────────────────
 
 mod propor;
+mod renumerar;
+pub use renumerar::{handle_propor_renumeracao, handle_renumerar_tarefa, Renumerada};
 pub use propor::{handle_propor, handle_propor_com, handle_propor_trechos, Proposto};
 
 /// Cria uma página SEM passar por cima de nenhuma (ciclo 534): com o
@@ -1299,13 +1301,7 @@ pub fn handle_aplicar_proposta(vault_path: String, id: String) -> Result<String,
         if !permissoes.pode_propor(&origem) {
             return Err(permissoes.motivo(&origem));
         }
-        handle_move_page(vault_path.clone(), origem, proposta.alvo.clone())?;
-        // O conteúdo pode ter mudado junto com o caminho (renomear um
-        // conceito costuma mexer no título).
-        let vault = VaultIo::open(&vault_path);
-        vault
-            .write_page(&proposta.alvo, &proposta.conteudo)
-            .map_err(|e| e.to_string())?;
+        aplicar_mudanca(&vault_path, &origem, &proposta)?;
         propor::apagar(&vault_path, &id);
         return Ok(proposta.alvo);
     }
@@ -1319,6 +1315,25 @@ pub fn handle_aplicar_proposta(vault_path: String, id: String) -> Result<String,
         .map_err(|e| e.to_string())?;
     propor::apagar(&vault_path, &id);
     Ok(proposta.alvo)
+}
+
+/// Move a página de uma proposta de mover (ciclo 438).
+fn aplicar_mudanca(vault_path: &str, origem: &str, p: &anotadinho_core::proposta::Proposta) -> Result<(), String> {
+    // Trocar o número de uma tarefa leva conversa e referências junto
+    // (ciclo 538); mover só o arquivo as deixaria pra trás.
+    if let Some(numero) = renumerar::e_renumeracao(origem, &p.alvo) {
+        handle_renumerar_tarefa(vault_path.to_string(), origem.to_string(), Some(numero))?;
+        return Ok(());
+    }
+    let so_move = propor::so_move(vault_path, p);
+    handle_move_page(vault_path.to_string(), origem.to_string(), p.alvo.clone())?;
+    // O conteúdo pode ter mudado junto com o caminho (renomear um
+    // conceito costuma mexer no título). Se a proposta não mudou nada, o
+    // que a pessoa escreveu depois dela fica.
+    if !so_move {
+        VaultIo::open(vault_path).write_page(&p.alvo, &p.conteudo).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 /// Aplica SÓ os trechos escolhidos de uma proposta (ciclo 404): grava o
@@ -1379,13 +1394,20 @@ pub fn handle_aplicar_lote(vault_path: String, lote: String) -> Result<Vec<Strin
     // 1. Tudo conferido antes de qualquer escrita.
     for p in &do_lote {
         let existe = raiz.join(&p.alvo).exists();
-        if let Some(r) = p.validar(existe) {
+        let origem = p.origem.as_deref().filter(|o| raiz.join(o).exists());
+        if let Some(r) = p.validar_com_origem(existe, origem.is_some()) {
             return Err(format!("{}: {}", p.alvo, r.mensagem()));
         }
-        if !permissoes.pode_propor(&p.alvo) {
-            return Err(permissoes.motivo(&p.alvo));
+        for caminho in [Some(p.alvo.as_str()), p.origem.as_deref()].into_iter().flatten() {
+            if !permissoes.pode_propor(caminho) {
+                return Err(permissoes.motivo(caminho));
+            }
         }
     }
+    // As mudanças de lugar vão por último: as escritas se desfazem sozinhas
+    // se algo falhar, e mudar de número reescreve o que acabou de entrar.
+    let (mudancas, mut do_lote): (Vec<_>, Vec<_>) =
+        do_lote.into_iter().partition(|p| p.operacao == anotadinho_core::proposta::Operacao::Mover);
     for p in &mut do_lote {
         if !propor::rebasear(&vault_path, p) {
             return Err(format!("{}: {}", p.alvo, propor::PAGINA_MUDOU));
@@ -1422,6 +1444,14 @@ pub fn handle_aplicar_lote(vault_path: String, lote: String) -> Result<Vec<Strin
     // Só depois de tudo gravado as propostas saem da fila.
     for p in &do_lote {
         propor::apagar(&vault_path, &p.id);
+    }
+    // Cada uma sai da fila ao ser feita: se a terceira falhar, as duas
+    // primeiras não ficam pedindo pra mover o que já se moveu.
+    for p in &mudancas {
+        let origem = p.origem.clone().unwrap_or_default();
+        aplicar_mudanca(&vault_path, &origem, p).map_err(|e| format!("{origem}: {e}"))?;
+        propor::apagar(&vault_path, &p.id);
+        gravados.push(p.alvo.clone());
     }
     Ok(gravados)
 }

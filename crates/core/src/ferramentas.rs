@@ -320,6 +320,17 @@ pub const CONTRATO: &[Ferramenta] = &[
         ],
     },
     Ferramenta {
+        nome: "propor_renumeracao",
+        descricao: "PROPÕE trocar o número de uma tarefa de projeto (duas com o mesmo número, ou reordenar), pra revisão humana. Aplicada, leva junto a conversa da tarefa, `depende:` e links. Não use `propor_mudanca` nem edite o arquivo pra isso.",
+        escreve: true,
+        parametros: &[
+            Parametro { nome: "tarefa", tipo: Tipo::Texto, descricao: "Caminho da página da tarefa", obrigatorio: true },
+            Parametro { nome: "numero", tipo: Tipo::Inteiro, descricao: "Número novo. Omitido: o próximo livre", obrigatorio: false },
+            Parametro { nome: "motivo", tipo: Tipo::Texto, descricao: "Por que", obrigatorio: false },
+            Parametro { nome: "lote", tipo: Tipo::Texto, descricao: "Nome do lote, pra várias trocas numa decisão só", obrigatorio: false },
+        ],
+    },
+    Ferramenta {
         nome: "propostas_pendentes",
         descricao: "Lista o que já foi proposto e ainda aguarda revisão.",
         escreve: false,
@@ -384,7 +395,7 @@ mod testes {
     fn nada_escreve_sem_passar_por_revisao() {
         let escrevem: Vec<&str> = CONTRATO.iter().filter(|f| f.escreve).map(|f| f.nome).collect();
         // As três de projeto (ciclo 471) entram pela mesma porta: propõem.
-        assert_eq!(escrevem, ["propor", "propor_mudanca", "propor_plano_de_projeto", "propor_sprint", "propor_tarefa"]);
+        assert_eq!(escrevem, ["propor", "propor_mudanca", "propor_plano_de_projeto", "propor_sprint", "propor_tarefa", "propor_renumeracao"]);
         for nome in escrevem {
             let f = por_nome(nome).unwrap();
             assert!(f.nome.starts_with("propor"), "quem escreve, propõe: {}", f.nome);

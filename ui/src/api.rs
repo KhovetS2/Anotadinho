@@ -896,6 +896,22 @@ pub async fn prazo_da_tarefa(vault_path: &str, caminho: &str, prazo: Option<&str
     .await
 }
 
+/// O que a troca de número fez (ciclo 538).
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+pub struct Renumerada {
+    pub caminho: String,
+    pub numero: u32,
+    pub avisos: Vec<String>,
+}
+
+pub async fn renumerar_tarefa(vault_path: &str, caminho: &str, numero: Option<u32>) -> Result<Renumerada, String> {
+    chamar(
+        "renumerar_tarefa",
+        Args::novo().texto("vaultPath", vault_path).texto("caminho", caminho).serde("numero", &numero),
+    )
+    .await
+}
+
 /// Põe ou tira a prioridade da tarefa (ciclo 513).
 pub async fn prioridade_da_tarefa(vault_path: &str, caminho: &str, prioridade: Option<&str>) -> Result<(), String> {
     chamar_sem_retorno(

@@ -99,6 +99,10 @@ Pedidos pra mesma página se somam numa proposta só. Quando dois mudam o
 mesmo trecho, o segundo é recusado; `--refazer` com a página inteira
 substitui a proposta pendente.
 
+Duas tarefas com o mesmo número, ou fora de ordem? Não renomeie arquivo:
+`cli tarefa renumerar <pagina> [--para N]` propõe a troca, e aplicar leva
+a conversa, o `depende:` e os links junto (ciclo 538).
+
 `propor` grava um diff pra revisão humana em vez de escrever direto. É o
 modo recomendado pra você. Uma nota é trabalho de alguém: sobrescrever
 sem revisão não é um risco teórico, é o que já aconteceu.

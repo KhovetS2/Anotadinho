@@ -494,6 +494,16 @@ pub fn projeto_view(props: &ProjetoViewProps) -> Html {
                 on_mudou={recarregar.clone()}
                 on_fechar={fechar}
                 on_abrir_pagina={abrir_pagina}
+                on_renumerou={{
+                    let (detalhe, recarregar, erro) = (detalhe.clone(), recarregar.clone(), erro.clone());
+                    Callback::from(move |r: api::Renumerada| {
+                        // O painel é achado pelo caminho: sem seguir o novo,
+                        // ele fecharia sozinho.
+                        detalhe.set(Some(r.caminho));
+                        erro.set(Some(r.avisos.join(" · ")).filter(|a| !a.is_empty()));
+                        recarregar.emit(());
+                    })
+                }}
                 on_abrir_caminho={{
                     let abrir = abrir.clone();
                     Callback::from(move |c: String| abrir.emit(pagina(&c, &c)))

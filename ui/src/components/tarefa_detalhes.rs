@@ -34,6 +34,8 @@ pub struct TarefaDetalhesProps {
     /// Abrir outra página pelo caminho: a conversa do revisor (ciclo 526).
     #[prop_or_default]
     pub on_abrir_caminho: Option<Callback<String>>,
+    /// A tarefa trocou de número e mora em outro caminho (ciclo 538).
+    pub on_renumerou: Callback<api::Renumerada>,
 }
 
 /// O ponto do laço de revisão, em palavras (ciclo 526).
@@ -62,6 +64,8 @@ pub fn tarefa_detalhes(props: &TarefaDetalhesProps) -> Html {
     let tag_nova = use_state(String::new);
     let comentario = use_state(String::new);
     let t = &props.tarefa;
+    // `Some` enquanto o número está sendo digitado (ciclo 538).
+    let numero_novo = use_state(|| None::<String>);
 
     // Toda ação tem a mesma cara: grava, e em caso de erro mostra AQUI —
     // o erro do cabeçalho do projeto fica longe do que se clicou.
@@ -180,6 +184,44 @@ pub fn tarefa_detalhes(props: &TarefaDetalhesProps) -> Html {
         })
     };
 
+    let teclou_no_numero = {
+        let (v, c, erro) = (props.vault_path.clone(), t.caminho.clone(), erro.clone());
+        let (numero_novo, on_renumerou) = (numero_novo.clone(), props.on_renumerou.clone());
+        Callback::from(move |e: KeyboardEvent| {
+            // Esc aqui desiste do número, sem fechar o painel inteiro.
+            e.stop_propagation();
+            match e.key().as_str() {
+                "Escape" => numero_novo.set(None),
+                "Enter" => {
+                    e.prevent_default();
+                    let alvo: web_sys::HtmlInputElement = e.target_unchecked_into();
+                    let texto = alvo.value().trim().to_string();
+                    let numero = match texto.parse::<u32>() {
+                        Ok(n) => Some(n),
+                        Err(_) if texto.is_empty() => None,
+                        Err(_) => {
+                            erro.set(Some(format!("\"{texto}\" não é um número")));
+                            return;
+                        }
+                    };
+                    let (v, c, erro) = (v.clone(), c.clone(), erro.clone());
+                    let (numero_novo, on_renumerou) = (numero_novo.clone(), on_renumerou.clone());
+                    wasm_bindgen_futures::spawn_local(async move {
+                        match api::renumerar_tarefa(&v, &c, numero).await {
+                            Ok(r) => {
+                                erro.set(None);
+                                numero_novo.set(None);
+                                on_renumerou.emit(r);
+                            }
+                            Err(e) => erro.set(Some(e)),
+                        }
+                    });
+                }
+                _ => {}
+            }
+        })
+    };
+
     let (feitos, total) = t.progresso();
     let vencida = t.vencida(&props.hoje);
     let fechar = props.on_fechar.reform(|_: MouseEvent| ());
@@ -188,7 +230,18 @@ pub fn tarefa_detalhes(props: &TarefaDetalhesProps) -> Html {
     html! {
         <aside class="tarefa-detalhes" data-nav-group="tarefa-detalhes" data-tarefa={t.caminho.clone()}>
             <header class="tarefa-detalhes__topo">
-                <span class="tarefa-detalhes__numero">{ format!("{:03}", t.numero) }</span>
+                if (*numero_novo).is_some() {
+                    <input class="input input--sm tarefa-detalhes__numero-novo" type="text" inputmode="numeric"
+                        placeholder="próximo" title="Número novo; vazio usa o próximo livre. Enter confirma, Esc desiste"
+                        data-nav-item="true" data-nav-parent="tarefa-detalhes" autofocus={true}
+                        onkeydown={teclou_no_numero} />
+                } else {
+                    <button class="tarefa-detalhes__numero" type="button" data-nav-item="true" data-nav-parent="tarefa-detalhes"
+                        title="Trocar o número"
+                        onclick={{ let n = numero_novo.clone(); Callback::from(move |_: MouseEvent| n.set(Some(String::new()))) }}>
+                        { format!("{:03}", t.numero) }
+                    </button>
+                }
                 <h3 class="tarefa-detalhes__titulo">{ &t.titulo }</h3>
                 <button class="btn btn--ghost btn--xs tarefa-detalhes__abrir" data-nav-item="true"
                     data-nav-parent="tarefa-detalhes" title="Abrir a página da tarefa" onclick={abrir_pagina}>

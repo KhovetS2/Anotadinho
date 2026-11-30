@@ -2501,7 +2501,13 @@
   background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--r-md);
 }
 .tarefa-detalhes__topo { display: flex; align-items: center; gap: var(--sp-2); }
-.tarefa-detalhes__numero { color: var(--text-muted); font-family: var(--font-mono); font-size: .75rem; }
+.tarefa-detalhes__numero {
+  color: var(--text-muted); font-family: var(--font-mono); font-size: .75rem;
+  background: transparent; border: var(--border-width) solid transparent; border-radius: var(--radius-sm);
+  padding: 0 var(--sp-1); cursor: pointer;
+}
+.tarefa-detalhes__numero:hover { border-color: var(--border); color: var(--text-primary); }
+.tarefa-detalhes__numero-novo { width: 9ch; font-family: var(--font-mono); }
 .tarefa-detalhes__titulo { flex: 1; margin: 0; font-size: .95rem; }
 .tarefa-detalhes__erro { margin: 0; font-size: .8rem; color: var(--error); }
 .tarefa-detalhes__secao { display: flex; flex-direction: column; gap: var(--sp-1); }

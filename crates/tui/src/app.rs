@@ -12463,6 +12463,28 @@ mod testes {
     }
 
     #[test]
+    fn v_troca_o_numero_da_tarefa() {
+        let c = "pages/projetos/saas/tarefas/001-t.md".to_string();
+        let mut e = projeto_rico();
+        let pedir = |e: &mut Estado, texto: &str| {
+            e.pedidos.clear();
+            e.modal = None;
+            tecla(e, "v");
+            descer_ate(e, "Número: 001");
+            tecla(e, "Enter");
+            digitar(e, texto);
+            tecla(e, "Enter");
+        };
+        pedir(&mut e, "7");
+        assert_eq!(e.pedidos, [Pedido::RenumerarTarefa { caminho: c.clone(), numero: Some(7) }]);
+        pedir(&mut e, "");
+        assert_eq!(e.pedidos, [Pedido::RenumerarTarefa { caminho: c, numero: None }]);
+        pedir(&mut e, "x");
+        assert!(e.pedidos.is_empty());
+        assert!(e.aviso.as_deref().is_some_and(|a| a.contains("não é um número")), "{:?}", e.aviso);
+    }
+
+    #[test]
     fn v_edita_tags_prazo_comenta_anexa_e_abre_o_anexo() {
         let c = "pages/projetos/saas/tarefas/001-t.md".to_string();
         let mut e = projeto_rico();
