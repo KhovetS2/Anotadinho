@@ -16,6 +16,12 @@ use serde::{Deserialize, Serialize};
 /// Pasta das propostas, relativa à raiz do vault.
 pub const PASTA: &str = ".anotadinho/propostas";
 
+/// Um arquivo da proposta, relativo à raiz: `json` é ela, `base` é a
+/// página como estava quando ela foi escrita (ciclo 537).
+pub fn arquivo(id: &str, extensao: &str) -> String {
+    format!("{PASTA}/{id}.{extensao}")
+}
+
 /// O que fazer com um arquivo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

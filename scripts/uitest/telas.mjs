@@ -752,11 +752,45 @@ telas.push({
       await esperar(bridge, "document.querySelector('.sincronia__aviso')?.textContent.includes('uitest-maquina')", "o resumo da sincronização", 15000);
       ctx.assert(fs.existsSync(`${vault}/pages/__uitest_sync_b.md`), "a janela não trouxe o arquivo novo");
 
+      // Conflito (546): as duas mudam a primeira e a última linha. Vira
+      // proposta com dois trechos, e a pessoa fica com um de cada lado.
+      const cab = "---\ntitle: __uitest_sync_a\n---\n";
+      fs.writeFileSync(`${vault}/pages/__uitest_sync_a.md`, `${cab}primeira daqui\nmeio\nmeio 2\nmeio 3\núltima daqui\n`);
+      fs.writeFileSync(`${outro}/pages/__uitest_sync_a.md`, `${cab}primeira de lá\nmeio\nmeio 2\nmeio 3\núltima de lá\n`);
+      await clicar(bridge, ".sincronia__agora", "sincronizar agora (conflito)");
+      await esperar(bridge, "!!document.querySelector('.sincronia__ir-revisar')", "a seção Para revisar", 15000);
+      ctx.assert(fs.readFileSync(`${outro}/pages/__uitest_sync_a.md`, "utf8").includes("primeira daqui"), "a página devia ficar com a versão daqui nos dois lados");
+      ctx.assert(fs.readdirSync(`${outro}/.anotadinho/propostas`).some((f) => f.endsWith(".json")), "a proposta não chegou ao outro vault");
+      await clicar(bridge, ".sincronia__ir-revisar", "revisar em Propostas");
+      const item = "[...document.querySelectorAll('.propostas__item')].find(e => e.querySelector('.propostas__alvo')?.textContent.includes('__uitest_sync_a'))";
+      await esperar(bridge, `(${item})?.querySelectorAll('.propostas__trecho input').length === 2`, "a proposta com dois trechos", 8000);
+      await bridge.js(`(${item}).querySelectorAll('.propostas__trecho input')[1].click()`);
+      await esperar(bridge, `!!(${item})?.querySelector('.propostas__trecho-fora')`, "o segundo trecho marcado fora");
+      await bridge.js(`(${item}).querySelector('.propostas__acoes .btn--primary').click()`);
+      await esperar(bridge, `!(${item})`, "a proposta sair da fila", 8000);
+      const final = fs.readFileSync(`${vault}/pages/__uitest_sync_a.md`, "utf8");
+      ctx.assert(final.includes("primeira de lá") && final.includes("última daqui"), `devia ficar um trecho de cada lado: ${final}`);
+
+      await clicar(bridge, '.atalhos__item[data-atalho="sincronizacao"]', "voltar à Sincronização");
       await clicar(bridge, ".sincronia__esquecer", "esquecer o par");
       await esperar(bridge, "!document.querySelector('.sincronia__item[data-par]')", "o par sair da lista");
     } finally {
       if (servir) servir.kill();
       for (const f of ["__uitest_sync_a.md", "__uitest_sync_b.md"]) fs.rmSync(`${vault}/pages/${f}`, { force: true });
+      const decisoes = `${vault}/.anotadinho/decisoes.jsonl`;
+      if (fs.existsSync(decisoes)) {
+        const linhas = fs.readFileSync(decisoes, "utf8").split("\n");
+        fs.writeFileSync(decisoes, linhas.filter((l) => !l.includes("pages/__uitest_sync_")).join("\n"));
+      }
+      const fila = `${vault}/.anotadinho/propostas`;
+      for (const f of fs.existsSync(fila) ? fs.readdirSync(fila).filter((f) => f.endsWith(".json")) : []) {
+        try {
+          if (JSON.parse(fs.readFileSync(`${fila}/${f}`, "utf8")).alvo.startsWith("pages/__uitest_sync_")) {
+            fs.rmSync(`${fila}/${f}`, { force: true });
+            fs.rmSync(`${fila}/${f.replace(/\.json$/, ".base")}`, { force: true });
+          }
+        } catch {}
+      }
       if (!tinhaPagina) fs.rmSync(pagina, { force: true });
       fs.rmSync(outro, { recursive: true, force: true });
       const depois = await painel();

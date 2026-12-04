@@ -1157,6 +1157,9 @@ pub struct RelatorioSync {
     pub apagados_aqui: Vec<String>,
     pub apagados_la: Vec<String>,
     pub mesclados: Vec<String>,
+    /// Notas com trecho disputado: a versão de lá foi pra Propostas.
+    #[serde(default)]
+    pub propostas: Vec<String>,
     pub conflitos: Vec<String>,
     pub adiados: Vec<String>,
 }

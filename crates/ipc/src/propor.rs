@@ -25,7 +25,7 @@ pub struct Proposto {
 }
 
 fn arquivo(vault: &str, id: &str, extensao: &str) -> PathBuf {
-    Path::new(vault).join(PASTA).join(format!("{id}.{extensao}"))
+    Path::new(vault).join(anotadinho_core::proposta::arquivo(id, extensao))
 }
 
 /// A página como estava quando a proposta foi escrita. Fica num arquivo ao

@@ -64,27 +64,55 @@ fn primeira_vez_junta_os_dois_lados_e_a_segunda_nao_faz_nada() {
 }
 
 #[test]
-fn edicoes_em_linhas_diferentes_mesclam_e_no_mesmo_lugar_viram_copia() {
+fn edicoes_em_linhas_diferentes_mesclam_e_no_mesmo_lugar_viram_proposta() {
     let (a, b, _srv, id) = par();
     a.escrever("pages/x.md", "um\ndois\ntrês\n");
-    a.escrever("pages/y.md", "igual\n");
+    a.escrever("pages/y.md", "título\nmeio\nigual\nfim\n");
     sync(&b, &id);
     a.escrever("pages/x.md", "UM\ndois\ntrês\n");
     b.escrever("pages/x.md", "um\ndois\nTRÊS\n");
-    a.escrever("pages/y.md", "da mesa\n");
-    b.escrever("pages/y.md", "do note\n");
+    a.escrever("pages/y.md", "TÍTULO\nmeio\nda mesa\nfim\n");
+    b.escrever("pages/y.md", "título\nmeio\ndo note\nfim\n");
     let r = sync(&b, &id);
     assert_eq!(r.mesclados, ["pages/x.md"]);
     assert_eq!(a.ler("pages/x.md").unwrap(), "UM\ndois\nTRÊS\n");
     assert_eq!(b.ler("pages/x.md"), a.ler("pages/x.md"));
-    let copia = "pages/y (conflito de mesa 2026-12-03).md";
-    assert_eq!(r.conflitos, [copia]);
-    // Nada se perde: as duas versões nos dois lados.
+    assert_eq!(r.propostas, ["pages/y.md"]);
+    assert!(r.conflitos.is_empty(), "nota não vira mais cópia ao lado: {r:?}");
+    let id_p = "pages-y-md-sync-202612031000";
     for m in [&a, &b] {
-        assert_eq!(m.ler("pages/y.md").unwrap(), "do note\n");
-        assert_eq!(m.ler(copia).unwrap(), "da mesa\n");
+        // O título que a mesa trocou não brigava com nada: entrou sozinho.
+        // Só a linha disputada ficou como o notebook (quem sincronizou) deixou.
+        assert_eq!(m.ler("pages/y.md").unwrap(), "TÍTULO\nmeio\ndo note\nfim\n");
+        let p: anotadinho_core::proposta::Proposta =
+            serde_json::from_str(&m.ler(&format!(".anotadinho/propostas/{id_p}.json")).expect("a proposta nos dois lados")).unwrap();
+        assert_eq!(p.alvo, "pages/y.md");
+        assert_eq!(p.conteudo, "TÍTULO\nmeio\nda mesa\nfim\n", "a proposta difere só no trecho disputado");
+        assert!(p.motivo.contains("mesa") && p.autor.contains("mesa"), "{p:?}");
+        assert_eq!(m.ler(&format!(".anotadinho/propostas/{id_p}.base")).unwrap(), "TÍTULO\nmeio\ndo note\nfim\n");
     }
     assert!(sync(&b, &id).nada());
+}
+
+#[test]
+fn sem_base_comum_a_proposta_e_a_pagina_inteira_e_binario_vira_copia() {
+    let (a, b, _srv, id) = par();
+    a.escrever("pages/z.md", "da mesa\n");
+    b.escrever("pages/z.md", "do note\n");
+    a.escrever("assets/f.png", "\u{89}PNG mesa");
+    b.escrever("assets/f.png", "\u{89}PNG note");
+    let r = sync(&b, &id);
+    assert_eq!(r.propostas, ["pages/z.md"]);
+    let p: anotadinho_core::proposta::Proposta =
+        serde_json::from_str(&a.ler(".anotadinho/propostas/pages-z-md-sync-202612031000.json").unwrap()).unwrap();
+    assert_eq!(p.conteudo, "da mesa\n");
+    assert_eq!(a.ler("pages/z.md").unwrap(), "do note\n");
+    let copia = "assets/f (conflito de mesa 2026-12-03).png";
+    assert_eq!(r.conflitos, [copia]);
+    for m in [&a, &b] {
+        assert_eq!(m.ler("assets/f.png").unwrap(), "\u{89}PNG note");
+        assert_eq!(m.ler(copia).unwrap(), "\u{89}PNG mesa");
+    }
 }
 
 #[test]

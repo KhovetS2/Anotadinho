@@ -13,7 +13,7 @@ use crate::components::icon::Icon;
 #[derive(Properties, PartialEq, Clone)]
 pub struct SincronizacaoViewProps {
     pub vault_path: String,
-    /// Pra abrir uma cópia de conflito.
+    /// Pra abrir uma cópia de conflito, ou a fila de propostas.
     #[prop_or_default]
     pub on_page_selected: Callback<api::PageMeta>,
 }
@@ -30,6 +30,7 @@ pub fn resumo(r: &api::RelatorioSync) -> String {
         (r.enviados.len(), "enviado(s)"),
         (r.apagados_aqui.len() + r.apagados_la.len(), "apagado(s)"),
         (r.mesclados.len(), "mesclado(s)"),
+        (r.propostas.len(), "pra revisar em Propostas"),
         (r.conflitos.len(), "conflito(s)"),
         (r.adiados.len(), "adiado(s) pra próxima"),
     ]
@@ -167,6 +168,21 @@ pub fn sincronizacao_view(props: &SincronizacaoViewProps) -> Html {
         })
     };
     let abrir = props.on_page_selected.clone();
+    // A fila de propostas é uma página; sem ela ainda, nasce como o atalho
+    // da lateral a cria.
+    let revisar = {
+        let (abrir, vault) = (abrir.clone(), props.vault_path.clone());
+        Callback::from(move |_: MouseEvent| {
+            let (abrir, vault) = (abrir.clone(), vault.clone());
+            wasm_bindgen_futures::spawn_local(async move {
+                let path = "pages/propostas.md".to_string();
+                if api::read_page(&vault, &path).await.is_err() {
+                    let _ = api::write_page(&vault, &path, "---\ntitle: Propostas\ntype: propostas\ntags:\n- agent-os\n---\n").await;
+                }
+                abrir.emit(api::PageMeta { path, title: "Propostas".into(), section: "pages".into() });
+            });
+        })
+    };
     let ocupado_agora = *ocupado || p.sincronizando;
     let (ligado, automatico) = (p.config.ligado, p.config.automatico);
 
@@ -299,6 +315,23 @@ pub fn sincronizacao_view(props: &SincronizacaoViewProps) -> Html {
                     }) }
                 </ul>
             </section>
+
+            if p.ultimos.iter().any(|r| !r.propostas.is_empty()) {
+                <section class="sincronia__secao sincronia__revisar">
+                    <h3 class="sincronia__rotulo">{ "Para revisar" }</h3>
+                    <p class="sincronia__dica">{ "As duas máquinas mudaram o mesmo trecho destas notas. A página ficou com a versão desta; a da outra está em Propostas, pra escolher trecho a trecho." }</p>
+                    <ul class="sincronia__lista">
+                        { for p.ultimos.iter().flat_map(|r| r.propostas.clone()).map(|c| html! {
+                            <li class="sincronia__item sincronia__conflito">{ c }</li>
+                        }) }
+                    </ul>
+                    <div>
+                        <button class="btn btn--primary btn--sm sincronia__ir-revisar" type="button" data-nav-item="true" data-nav-parent="sincronia" onclick={revisar}>
+                            { "Revisar em Propostas" }
+                        </button>
+                    </div>
+                </section>
+            }
 
             if p.ultimos.iter().any(|r| !r.conflitos.is_empty()) {
                 <section class="sincronia__secao">

@@ -9,7 +9,8 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::path::Path;
 use std::time::Duration;
 
-use anotadinho_core::mescla::mesclar;
+use anotadinho_core::mescla::{mesclar, mesclar_lados};
+use anotadinho_core::proposta::{self, Operacao, Proposta};
 use anotadinho_core::sincronia::{self, Acao, Juncao, Manifesto};
 use serde::{Deserialize, Serialize};
 
@@ -27,7 +28,12 @@ pub struct Relatorio {
     pub apagados_aqui: Vec<String>,
     pub apagados_la: Vec<String>,
     pub mesclados: Vec<String>,
-    /// As cópias "(conflito de …)" criadas.
+    /// Notas em que as duas máquinas mudaram o mesmo trecho: a decisão
+    /// foi pra fila de propostas (ciclo 546).
+    #[serde(default)]
+    pub propostas: Vec<String>,
+    /// As cópias "(conflito de …)" criadas — só o que não dá pra comparar
+    /// por linha (binário, texto ilegível).
     pub conflitos: Vec<String>,
     /// Mudaram no meio da sincronização: ficam pra próxima.
     pub adiados: Vec<String>,
@@ -40,6 +46,7 @@ impl Relatorio {
             && self.apagados_aqui.is_empty()
             && self.apagados_la.is_empty()
             && self.mesclados.is_empty()
+            && self.propostas.is_empty()
             && self.conflitos.is_empty()
     }
 
@@ -54,6 +61,7 @@ impl Relatorio {
             (self.enviados.len(), "enviado(s)"),
             (self.apagados_aqui.len() + self.apagados_la.len(), "apagado(s)"),
             (self.mesclados.len(), "mesclado(s)"),
+            (self.propostas.len(), "pra revisar"),
             (self.conflitos.len(), "conflito(s)"),
             (self.adiados.len(), "adiado(s)"),
         ] {
@@ -242,6 +250,7 @@ fn sessao(estado: &Estado, par: &Par, s: &mut Sessao, quando: &str) -> Result<Re
     let plano = sincronia::planejar(&local, &remoto, &base);
     sincronia::conferir_apagamentos(&plano, &base)?;
 
+    let eu = estado.dispositivo()?;
     let mut rel = Relatorio { par: par.nome.clone(), ..Default::default() };
     let precisa: Vec<String> = plano
         .acoes
@@ -300,28 +309,55 @@ fn sessao(estado: &Estado, par: &Par, s: &mut Sessao, quando: &str) -> Result<Re
             }
             Acao::Divergiu => {
                 let (Ok(meu), Some(dele)) = (ler_aqui(c), de_la.get(c)) else { continue };
-                let juntado = match sincronia::juncao(c) {
-                    Juncao::Texto => {
-                        let comum = base.get(c).and_then(|h| estado.objeto(h)).unwrap_or_default();
-                        match (String::from_utf8(comum), std::str::from_utf8(&meu), std::str::from_utf8(dele)) {
-                            (Ok(b), Ok(m), Ok(d)) => mesclar(&b, m, d),
-                            _ => None,
-                        }
-                    }
-                    Juncao::Linhas => match (std::str::from_utf8(&meu), std::str::from_utf8(dele)) {
-                        (Ok(m), Ok(d)) => Some(sincronia::unir_linhas(m, d)),
-                        _ => None,
+                let comum = || base.get(c).and_then(|h| estado.objeto(h)).unwrap_or_default();
+                let decisao = match sincronia::juncao(c) {
+                    Juncao::Texto => match (String::from_utf8(comum()), std::str::from_utf8(&meu), std::str::from_utf8(dele)) {
+                        (Ok(b), Ok(m), Ok(d)) => match mesclar(&b, m, d) {
+                            Some(j) => Decisao::Junta(j),
+                            None => {
+                                let (aqui, la) = mesclar_lados(&b, m, d);
+                                Decisao::Revisar { aqui, la }
+                            }
+                        },
+                        _ => Decisao::Copia,
                     },
-                    Juncao::Nenhuma => None,
+                    Juncao::Linhas => match (std::str::from_utf8(&meu), std::str::from_utf8(dele)) {
+                        (Ok(m), Ok(d)) => Decisao::Junta(sincronia::unir_linhas(m, d)),
+                        _ => Decisao::Copia,
+                    },
+                    Juncao::Nenhuma => Decisao::Copia,
                 };
-                match juntado {
-                    Some(j) => {
+                match decisao {
+                    Decisao::Junta(j) => {
                         if escrever_aqui(&mut rel, c, j.as_bytes(), l) {
                             gravar.push(Gravacao { caminho: c.clone(), conteudo: b64(j.as_bytes()), antes: r.cloned() });
                             rel.mesclados.push(c.clone());
                         }
                     }
-                    None => {
+                    Decisao::Revisar { aqui, la } => {
+                        // A página fica com a versão daqui só no que brigou; a
+                        // de lá vira proposta, revisável trecho a trecho. Ela
+                        // vai pras duas máquinas: decide-se em qualquer uma, e
+                        // aplicar ou recusar viaja na próxima sincronização.
+                        if !escrever_aqui(&mut rel, c, aqui.as_bytes(), l) {
+                            continue;
+                        }
+                        gravar.push(Gravacao { caminho: c.clone(), conteudo: b64(aqui.as_bytes()), antes: r.cloned() });
+                        let p = proposta_de_conflito(c, &la, &eu.nome, &par.nome, quando, |id| {
+                            ocupados.contains(&proposta::arquivo(id, "json"))
+                        });
+                        for (caminho, bytes) in [
+                            (proposta::arquivo(&p.id, "json"), serde_json::to_vec_pretty(&p).map_err(|e| e.to_string())?),
+                            (proposta::arquivo(&p.id, "base"), aqui.into_bytes()),
+                        ] {
+                            ocupados.insert(caminho.clone());
+                            if crate::disco::escrever(raiz, &caminho, &bytes).is_ok() {
+                                gravar.push(Gravacao { caminho, conteudo: b64(&bytes), antes: None });
+                            }
+                        }
+                        rel.propostas.push(c.clone());
+                    }
+                    Decisao::Copia => {
                         // A daqui fica no lugar nos dois lados; a de lá, ao lado.
                         let copia = sincronia::nome_de_conflito(c, &par.nome, data, |x| ocupados.contains(x));
                         ocupados.insert(copia.clone());
@@ -357,4 +393,36 @@ fn sessao(estado: &Estado, par: &Par, s: &mut Sessao, quando: &str) -> Result<Re
     rel.adiados.sort();
     rel.adiados.dedup();
     Ok(rel)
+}
+
+/// O que fazer com um arquivo que as duas máquinas mudaram.
+enum Decisao {
+    Junta(String),
+    /// `aqui` vai pro lugar; `la`, pra fila de propostas.
+    Revisar { aqui: String, la: String },
+    Copia,
+}
+
+/// A proposta que leva a versão da outra máquina. O id não pode bater com
+/// nenhum arquivo dos dois lados: as duas filas viram uma.
+fn proposta_de_conflito(alvo: &str, la: &str, eu: &str, dele: &str, quando: &str, ocupado: impl Fn(&str) -> bool) -> Proposta {
+    let raiz = format!("{}-sync-{}", anotadinho_core::fluxo::slug_de_titulo(alvo), quando.replace(['-', ' ', ':'], ""));
+    let id = std::iter::once(raiz.clone())
+        .chain((2..).map(|n| format!("{raiz}-{n}")))
+        .find(|id| !ocupado(id))
+        .unwrap_or(raiz);
+    Proposta {
+        id,
+        autor: format!("sincronização · {dele}"),
+        quando: quando.to_string(),
+        motivo: format!(
+            "{eu} e {dele} mudaram o mesmo trecho desta nota. A página ficou com a versão de {eu}; aprove os trechos de {dele} que quiser manter."
+        ),
+        alvo: alvo.to_string(),
+        operacao: Operacao::Substituir,
+        conteudo: la.to_string(),
+        origem: None,
+        revisao: None,
+        lote: None,
+    }
 }

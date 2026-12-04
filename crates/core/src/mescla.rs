@@ -159,8 +159,128 @@ pub fn mesclar(base: &str, a: &str, b: &str) -> Option<String> {
     Some(out)
 }
 
+/// Como `mesclar`, mas sem desistir: o que não disputa lugar entra nas
+/// duas saídas, e cada trecho disputado sai como `a` o escreveu na
+/// primeira e como `b` o escreveu na segunda (ciclo 546).
+///
+/// É o que deixa o conflito da sincronização virar proposta: a página
+/// fica com a primeira, a proposta leva a segunda, e o diff entre as duas
+/// mostra SÓ o que precisa de decisão. Com a versão inteira de lá, o diff
+/// também desfaria as mudanças daqui que não brigavam com nada.
+pub fn mesclar_lados(base: &str, a: &str, b: &str) -> (String, String) {
+    if let Some(m) = mesclar(base, a, b) {
+        return (m.clone(), m);
+    }
+    let fechar = |s: &str| if s.is_empty() || s.ends_with('\n') { s.to_string() } else { format!("{s}\n") };
+    let (base, a, b) = (fechar(base), fechar(a), fechar(b));
+    let linhas: Vec<&str> = base.split_inclusive('\n').collect();
+    let la: Vec<&str> = a.split_inclusive('\n').collect();
+    let lb: Vec<&str> = b.split_inclusive('\n').collect();
+    // (pedaço, é de a, é de b): o pedaço igual nos dois vale pros dois.
+    let mut todos: Vec<(Pedaco, bool, bool)> = pedacos(&linhas, &la).into_iter().map(|p| (p, true, false)).collect();
+    for p in pedacos(&linhas, &lb) {
+        match todos.iter_mut().find(|(q, _, _)| *q == p) {
+            Some(t) => t.2 = true,
+            None => todos.push((p, false, true)),
+        }
+    }
+    // Grupos de pedaços que se tocam, transitivamente: um trecho de `b`
+    // pode cobrir dois de `a`, e os três decidem juntos.
+    let n = todos.len();
+    let mut grupo: Vec<usize> = (0..n).collect();
+    fn raiz(g: &mut [usize], i: usize) -> usize {
+        let mut r = i;
+        while g[r] != r {
+            r = g[r];
+        }
+        g[i] = r;
+        r
+    }
+    for i in 0..n {
+        for j in i + 1..n {
+            let lados_diferentes = (todos[i].1 && !todos[i].2 && todos[j].2 && !todos[j].1)
+                || (todos[i].2 && !todos[i].1 && todos[j].1 && !todos[j].2);
+            if lados_diferentes && batem(&todos[i].0, &todos[j].0) {
+                let (ri, rj) = (raiz(&mut grupo, i), raiz(&mut grupo, j));
+                grupo[ri] = rj;
+            }
+        }
+    }
+    // Cada grupo vira um trecho só, com as linhas como cada lado o deixa.
+    let aplicar = |inicio: usize, fim: usize, ps: &[&Pedaco], fora: &mut String| {
+        let mut ps = ps.to_vec();
+        ps.sort_by_key(|p| (p.inicio, p.fim));
+        let mut i = inicio;
+        for p in ps {
+            fora.extend(linhas[i..p.inicio].iter().copied());
+            fora.extend(p.novas.iter().copied());
+            i = p.fim;
+        }
+        fora.extend(linhas[i..fim].iter().copied());
+    };
+    let mut trechos: Vec<(usize, usize, String, String)> = Vec::new();
+    let raizes: Vec<usize> = (0..n).map(|i| raiz(&mut grupo, i)).collect();
+    let mut vistos = std::collections::BTreeSet::new();
+    for r in raizes.iter().copied() {
+        if !vistos.insert(r) {
+            continue;
+        }
+        let membros: Vec<&(Pedaco, bool, bool)> = (0..n).filter(|&i| raizes[i] == r).map(|i| &todos[i]).collect();
+        let inicio = membros.iter().map(|m| m.0.inicio).min().unwrap_or(0);
+        let fim = membros.iter().map(|m| m.0.fim).max().unwrap_or(0);
+        let (mut sa, mut sb) = (String::new(), String::new());
+        // Sozinho no grupo é pedaço sem disputa: vale pros dois lados.
+        let sozinho = membros.len() == 1;
+        let de_a: Vec<&Pedaco> = membros.iter().filter(|m| m.1 || sozinho).map(|m| &m.0).collect();
+        let de_b: Vec<&Pedaco> = membros.iter().filter(|m| m.2 || sozinho).map(|m| &m.0).collect();
+        aplicar(inicio, fim, &de_a, &mut sa);
+        aplicar(inicio, fim, &de_b, &mut sb);
+        trechos.push((inicio, fim, sa, sb));
+    }
+    trechos.sort_by_key(|t| (t.0, t.1));
+    let (mut oa, mut ob) = (String::new(), String::new());
+    let mut i = 0;
+    for (inicio, fim, sa, sb) in trechos {
+        let comum: String = linhas[i..inicio].concat();
+        oa.push_str(&comum);
+        ob.push_str(&comum);
+        oa.push_str(&sa);
+        ob.push_str(&sb);
+        i = fim;
+    }
+    let resto: String = linhas[i..].concat();
+    oa.push_str(&resto);
+    ob.push_str(&resto);
+    (oa, ob)
+}
+
 #[cfg(test)]
 mod testes {
+    #[test]
+    fn mesclar_lados_isola_so_o_trecho_disputado() {
+        let base = "um\ndois\ntrês\nquatro\n";
+        let a = "UM\ndois\nTRÊS aqui\nquatro\n";
+        let b = "um\ndois\nTRÊS lá\nquatro\ncinco\n";
+        let (pa, pb) = mesclar_lados(base, a, b);
+        // O que não briga entra nos dois; só a linha três difere.
+        assert_eq!(pa, "UM\ndois\nTRÊS aqui\nquatro\ncinco\n");
+        assert_eq!(pb, "UM\ndois\nTRÊS lá\nquatro\ncinco\n");
+        // Sem base comum, cada lado é a página inteira.
+        assert_eq!(mesclar_lados("", "x\n", "y\n"), ("x\n".to_string(), "y\n".to_string()));
+        // Mescla limpa: as duas saídas iguais.
+        let (pa, pb) = mesclar_lados(base, "UM\ndois\ntrês\nquatro\n", "um\ndois\ntrês\nQUATRO\n");
+        assert_eq!((pa.as_str(), pb.as_str()), ("UM\ndois\ntrês\nQUATRO\n", "UM\ndois\ntrês\nQUATRO\n"));
+    }
+
+    #[test]
+    fn mesclar_lados_junta_trechos_encadeados_num_grupo() {
+        // `b` troca as linhas 2–4 inteiras; `a` mexe na 2 e na 4.
+        let base = "1\n2\n3\n4\n5\n";
+        let a = "1\nA2\n3\nA4\n5\n";
+        let b = "1\nB\n5\n";
+        assert_eq!(mesclar_lados(base, a, b), (a.to_string(), b.to_string()));
+    }
+
     use super::*;
 
     fn troca(antigo: &str, novo: &str) -> Troca {

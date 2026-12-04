@@ -120,6 +120,9 @@ pub(crate) fn rodar(vault: &str, json: bool, acao: SyncCommand) -> Result<(), St
                     Ok(r) if json => crate::print_json(&r)?,
                     Ok(r) => {
                         println!("{}", r.resumo());
+                        for c in &r.propostas {
+                            println!("  pra revisar: {c} (a versão de {} está em `propostas`)", r.par);
+                        }
                         for c in &r.conflitos {
                             println!("  conflito: {c}");
                         }
