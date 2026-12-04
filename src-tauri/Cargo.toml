@@ -18,6 +18,7 @@ anotadinho-vault = { path = "../crates/vault" }
 anotadinho-search = { path = "../crates/search" }
 anotadinho-ipc = { path = "../crates/ipc" }
 anotadinho-sync = { path = "../crates/sync" }
+anotadinho-voz = { path = "../crates/voz" }
 # Só pelo `ResizeDirection` (ciclo 180): o `tauri` usa o tipo na
 # assinatura de `start_resize_dragging` mas não o reexporta.
 tauri-runtime = "2"

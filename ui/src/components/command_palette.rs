@@ -44,11 +44,14 @@ pub enum PaletteAction {
     ExcluirPaginaAberta,
     /// Cria um projeto (ciclo 460): pasta, página, arquitetura e conversa.
     NovoProjeto,
+    /// A configuração da voz (ciclo 549): whisper, modelo, idioma.
+    ConfigurarVoz,
 }
 
 const COMMANDS: &[(&str, PaletteAction)] = &[
     ("Nova conversa com o agente", PaletteAction::NovaConversa),
     ("Novo projeto", PaletteAction::NovoProjeto),
+    ("Configurar voz (ditado)", PaletteAction::ConfigurarVoz),
     ("Nova página", PaletteAction::NewPage),
     ("Nova pasta", PaletteAction::NewFolder),
     ("Nova página: Kanban", PaletteAction::NewPageOfType("kanban")),

@@ -1219,3 +1219,92 @@ pub async fn sync_esquecer(vault_path: &str, par: &str) -> Result<bool, String> 
 pub async fn sync_renomear(vault_path: &str, nome: &str) -> Result<PainelSync, String> {
     chamar("sync_renomear", Args::novo().texto("vaultPath", vault_path).texto("nome", nome)).await
 }
+
+// ── Voz (ciclo 549) ────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Default, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct LlmLocal {
+    pub url: String,
+    #[serde(default)]
+    pub modelo: String,
+}
+
+/// O espelho de `anotadinho_voz::Config`: vai e volta inteiro.
+#[derive(Debug, Clone, Default, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct ConfigVoz {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub executavel: Option<String>,
+    pub modelo: String,
+    pub idioma: String,
+    #[serde(default)]
+    pub threads: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub microfone: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interprete: Option<LlmLocal>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+pub struct ModeloVoz {
+    pub nome: String,
+    pub megabytes: u32,
+    pub descricao: String,
+    pub baixado: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+pub struct PainelVoz {
+    pub config: ConfigVoz,
+    pub whisper: Option<String>,
+    pub falta: Option<String>,
+    pub modelos: Vec<ModeloVoz>,
+    pub microfones: Vec<String>,
+    pub gravando: bool,
+    pub segundos: f32,
+    pub nivel: f32,
+    pub baixando: Option<(String, u64, Option<u64>)>,
+    pub erro_do_download: Option<String>,
+}
+
+/// Uma ação decidida a partir da fala; o texto é o que importa aqui.
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+pub struct AcaoVoz {
+    pub acao: String,
+    #[serde(default)]
+    pub markdown: Option<String>,
+    #[serde(default)]
+    pub prompt: Option<String>,
+    #[serde(default)]
+    pub pergunta: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+pub struct ResultadoVoz {
+    pub texto: String,
+    pub acoes: Vec<AcaoVoz>,
+    pub por: String,
+}
+
+pub async fn voz_painel(microfones: bool) -> Result<PainelVoz, String> {
+    chamar("voz_painel", Args::novo().serde("microfones", &microfones)).await
+}
+
+pub async fn voz_configurar(config: &ConfigVoz) -> Result<PainelVoz, String> {
+    chamar("voz_configurar", Args::novo().serde("config", config)).await
+}
+
+pub async fn voz_gravar() -> Result<(), String> {
+    chamar_sem_retorno("voz_gravar", Args::novo()).await
+}
+
+pub async fn voz_cancelar() -> Result<(), String> {
+    chamar_sem_retorno("voz_cancelar", Args::novo()).await
+}
+
+pub async fn voz_parar(destino: &str, projeto: Option<&str>) -> Result<ResultadoVoz, String> {
+    chamar("voz_parar", Args::novo().texto("destino", destino).texto_opcional("projeto", projeto)).await
+}
+
+pub async fn voz_baixar(modelo: &str) -> Result<(), String> {
+    chamar_sem_retorno("voz_baixar", Args::novo().texto("modelo", modelo)).await
+}

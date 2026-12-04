@@ -121,6 +121,11 @@ async fn montar_envio(
 pub fn conversa_view(props: &ConversaViewProps) -> Html {
     let mensagens = use_state(Vec::<Mensagem>::new);
     let rascunho = use_state(String::new);
+    // O ditado (ciclo 549) devolve o texto segundos depois do clique: o
+    // `rascunho` capturado no callback estaria congelado no valor daquela
+    // hora, e o que a pessoa digitou enquanto falava sumiria.
+    let rascunho_atual = use_mut_ref(String::new);
+    *rascunho_atual.borrow_mut() = (*rascunho).clone();
     {
         // Preenche o campo quando a conversa nasce de um botão que já
         // sabe o que perguntar — e SÓ nela: a pergunta traz o caminho de
@@ -1525,6 +1530,15 @@ pub fn conversa_view(props: &ConversaViewProps) -> Html {
                             }
                         </div>
                     }
+                    <crate::components::voz::BotaoDeVoz destino="conversa" disabled={*ocupado}
+                        on_texto={{
+                            let (rascunho, atual) = (rascunho.clone(), rascunho_atual.clone());
+                            Callback::from(move |texto: String| {
+                                let antes = atual.borrow().clone();
+                                let junto = if antes.trim().is_empty() { texto } else { format!("{} {texto}", antes.trim_end()) };
+                                rascunho.set(junto);
+                            })
+                        }} />
                     <span class="conversa__acoes-folga"></span>
                     if *ocupado {
                         <button class="btn" onclick={interromper}

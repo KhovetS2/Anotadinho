@@ -2769,3 +2769,75 @@ kbd {
 .sincronia__ponto { width: 0.5rem; height: 0.5rem; border-radius: var(--r-full); background: var(--text-tertiary); }
 .sincronia__ponto--perto { background: var(--success); }
 .sincronia__conflito { font-family: var(--font-mono); }
+
+/* Voz (ciclo 549): o microfone no compositor e a configuração. */
+.voz {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.voz__botao { gap: var(--sp-1); }
+.voz__botao--gravando {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+}
+.voz__botao--ocupado { opacity: 0.7; }
+.voz__tempo { font-family: var(--font-mono); font-size: var(--fs-small); }
+.voz__nivel {
+  display: inline-block;
+  width: calc(var(--sp-8) * 1.5);
+  height: var(--sp-1);
+  border-radius: var(--r-full);
+  background: var(--bg-inset);
+  overflow: hidden;
+}
+.voz__nivel-barra {
+  display: block;
+  height: 100%;
+  background: var(--error);
+  transition: width 0.15s linear;
+}
+.voz__erro {
+  position: absolute;
+  bottom: calc(100% + var(--sp-2));
+  left: 0;
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  width: max-content;
+  max-width: min(36rem, 80vw);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid color-mix(in srgb, var(--error) 40%, var(--border));
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  font-size: var(--fs-small);
+  color: var(--text-primary);
+}
+.voz__erro-texto { flex: 1; }
+
+.voz-config { display: flex; flex-direction: column; gap: var(--sp-4); }
+.voz-config__estado {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+  font-size: var(--fs-small);
+}
+.voz-config__estado--pronto { background: color-mix(in srgb, var(--success) 12%, transparent); }
+.voz-config__secao { display: flex; flex-direction: column; gap: var(--sp-2); }
+.voz-config__titulo {
+  margin: 0;
+  font-size: var(--fs-overline);
+  letter-spacing: var(--tracking-overline);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.voz-config__campo { display: grid; grid-template-columns: 7rem 1fr; align-items: center; gap: var(--sp-2); font-size: var(--fs-small); }
+.voz-config__modelos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.voz-config__modelo { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.voz-config__modelo-nome { display: flex; align-items: baseline; gap: var(--sp-2); }
+.voz-config__dica { font-size: var(--fs-small); color: var(--text-tertiary); margin: 0; }
+.voz-config__progresso { font-family: var(--font-mono); font-size: var(--fs-small); }
+.voz-config__erro { margin: 0; font-size: var(--fs-small); color: var(--error); }

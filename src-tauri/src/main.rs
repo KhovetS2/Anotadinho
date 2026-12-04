@@ -6,6 +6,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod sincronia;
+mod voz;
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -1653,6 +1654,7 @@ fn main() {
         )
         .manage(AppWatchers(Mutex::new(HashMap::new())))
         .manage(sincronia::Servicos::default())
+        .manage(voz::Voz::default())
         .invoke_handler(tauri::generate_handler![
             ping,
             memoria_do_rust,
@@ -1733,6 +1735,12 @@ fn main() {
             sincronia::sync_agora,
             sincronia::sync_esquecer,
             sincronia::sync_renomear,
+            voz::voz_painel,
+            voz::voz_configurar,
+            voz::voz_gravar,
+            voz::voz_cancelar,
+            voz::voz_parar,
+            voz::voz_baixar,
             alternar_item_da_tarefa,
             comentar_tarefa,
             anexar_na_tarefa,

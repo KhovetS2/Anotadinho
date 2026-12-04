@@ -802,3 +802,87 @@ telas.push({
     }
   },
 });
+
+// ── voz (549) ───────────────────────────────────────────────────────
+
+// O microfone no compositor e a configuração. A config da voz é da
+// MÁQUINA (~/.config/anotadinho/voz.json): o cenário guarda a de verdade e
+// devolve no fim. A transcrição em si é coberta pelos testes do crate
+// `voz` (whisper falso); aqui, o que só a janela mostra — o botão, o
+// que falta dito em frase, a configuração gravando, e que com whisper e
+// modelo prontos o pedido passa da checagem e chega ao microfone.
+telas.push({
+  nome: "voz: botão no compositor, o que falta em frase, configuração grava (549)",
+  async fn(bridge, ctx) {
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const casa = process.env.XDG_CONFIG_HOME || `${os.homedir()}/.config`;
+    const arquivo = `${casa}/anotadinho/voz.json`;
+    const antes = fs.existsSync(arquivo) ? fs.readFileSync(arquivo, "utf8") : null;
+    const tmp = fs.mkdtempSync(`${os.tmpdir()}/uitest-voz-`);
+    const gravar = (c) => {
+      fs.mkdirSync(`${casa}/anotadinho`, { recursive: true });
+      fs.writeFileSync(arquivo, JSON.stringify(c));
+    };
+    try {
+      gravar({ executavel: `${tmp}/nao-existe`, modelo: "small-q5_1", idioma: "pt" });
+      ctx.escrever("---\ntitle: __uitest\ntype: conversa\n---\n");
+      await recarregarEstavel(bridge);
+      await ctx.abrirPagina(bridge, ctx.nomePagina);
+      await esperar(bridge, "!!document.querySelector('.conversa__compositor .voz__botao')", "o microfone no compositor");
+
+      // Sem whisper: a frase diz o que instalar, e não grava nada.
+      await clicar(bridge, ".conversa__compositor .voz__botao", "o microfone");
+      await esperar(bridge, "document.querySelector('.voz__erro')?.textContent.includes('whisper-cli')", "o aviso de que falta o whisper");
+      ctx.assert(await bridge.js("!document.querySelector('.voz__botao--gravando')"), "não podia começar a gravar sem whisper");
+
+      // A configuração abre do aviso, lista o catálogo e grava.
+      await clicar(bridge, ".voz__configurar", "configurar voz");
+      await esperar(bridge, "document.querySelectorAll('.voz-config__modelo').length === 3", "os três modelos do catálogo");
+      await bridge.js(`(() => {
+        const campo = document.querySelector('.voz-config__idioma');
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        set.call(campo, 'en');
+        campo.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      })()`);
+      await clicar(bridge, ".voz-config__salvar", "salvar");
+      await esperar(bridge, "document.querySelector('.voz-config')?.textContent.includes('Salvo.')", "o 'Salvo.'");
+      const salvo = JSON.parse(fs.readFileSync(arquivo, "utf8"));
+      ctx.assertEq(salvo.idioma, "en", "o idioma não foi gravado");
+      ctx.assertEq(salvo.executavel, `${tmp}/nao-existe`, "salvar não pode perder o resto da config");
+      await bridge.js("document.querySelector('.modal__header button')?.click(); true");
+      await esperar(bridge, "!document.querySelector('.voz-config')", "o modal fechar");
+
+      // Whisper e modelo prontos: a checagem passa e o pedido chega ao
+      // microfone — grava (máquina com microfone) ou o erro é DO
+      // MICROFONE (WSL sem som), nunca do whisper ou do modelo.
+      fs.writeFileSync(`${tmp}/whisper-cli`, "#!/bin/sh\nprintf ' ditado de teste\\n'\n", { mode: 0o755 });
+      fs.writeFileSync(`${tmp}/ggml-teste.bin`, "m");
+      gravar({ executavel: `${tmp}/whisper-cli`, modelo: `${tmp}/ggml-teste.bin`, idioma: "pt" });
+      await bridge.js("document.querySelector('.voz__erro button[title=Fechar]')?.click(); true");
+      await clicar(bridge, ".conversa__compositor .voz__botao", "o microfone de novo");
+      await esperar(bridge, "!!document.querySelector('.voz__botao--gravando') || !!document.querySelector('.voz__erro')", "gravar ou dizer por que não");
+      const erro = await bridge.js("document.querySelector('.voz__erro')?.textContent || ''");
+      if (erro) {
+        ctx.assert(erro.includes("microfone") && !erro.includes("whisper-cli") && !erro.includes("modelo"), `o erro devia ser do microfone: ${erro}`);
+      } else {
+        await clicar(bridge, ".voz__cancelar", "descartar a gravação");
+        await esperar(bridge, "!document.querySelector('.voz__botao--gravando')", "parar de gravar");
+      }
+
+      // A paleta também abre a configuração.
+      await abrirPaleta(bridge);
+      const r = await bridge.js(COMANDO_DA_PALETA("Configurar voz"));
+      ctx.assertEq(r, true, `"Configurar voz" não estava na paleta: ${JSON.stringify(r)}`);
+      await esperar(bridge, "!!document.querySelector('.voz-config')", "a configuração pela paleta");
+      await bridge.js("document.querySelector('.modal__header button')?.click(); true");
+    } finally {
+      if (antes === null) fs.rmSync(arquivo, { force: true });
+      else fs.writeFileSync(arquivo, antes);
+      fs.rmSync(tmp, { recursive: true, force: true });
+      await bridge.js("window.__TAURI_INTERNALS__.invoke('voz_cancelar'); true").catch(() => {});
+      await recarregarEstavel(bridge);
+    }
+  },
+});

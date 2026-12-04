@@ -450,6 +450,7 @@ pub fn app() -> Html {
     // dos botões. Preferência do APP, nunca do vault (RNF2).
     let aparencia = use_state(state::load_aparencia);
     let aparencia_aberta = use_state(|| false);
+    let voz_aberta = use_state(|| false);
     let mudar_aparencia = {
         let aparencia = aparencia.clone();
         let theme_light = theme_light.clone();
@@ -1455,6 +1456,7 @@ pub fn app() -> Html {
     };
 
     let on_palette_action = {
+        let voz_aberta = voz_aberta.clone();
         let new_page_action = new_page_action.clone();
         let new_folder_action = new_folder_action.clone();
         let today_action = today_action.clone();
@@ -1481,6 +1483,7 @@ pub fn app() -> Html {
             PaletteAction::NovaConversa => nova_conversa.emit(()),
             PaletteAction::ExcluirPaginaAberta => excluir_pagina_aberta.emit(()),
             PaletteAction::NovoProjeto => novo_projeto.emit(()),
+            PaletteAction::ConfigurarVoz => voz_aberta.set(true),
             PaletteAction::NewPageOfType(page_type) => {
                 let vault = (*vault_path).clone().unwrap_or_default();
                 prompt_title_and_create_typed(
@@ -2302,6 +2305,12 @@ pub fn app() -> Html {
                         let aparencia_aberta = aparencia_aberta.clone();
                         Callback::from(move |_: ()| aparencia_aberta.set(false))
                     }} />
+            }
+            if *voz_aberta {
+                <crate::components::voz::VozModal on_close={{
+                    let voz_aberta = voz_aberta.clone();
+                    Callback::from(move |_: ()| voz_aberta.set(false))
+                }} />
             }
             <DialogHost pending={(*pending_dialog).clone()} on_dismiss={dismiss_dialog} />
             if *vim_settings_open {
