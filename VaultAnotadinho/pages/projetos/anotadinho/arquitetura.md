@@ -32,8 +32,8 @@ execuções, gatilhos, permissões e projetos.
 
 ## Integrações
 
-- Agente externo (`claude`, `codex`, `opencode`) por processo, sem
-  shell, com o prompt pelo stdin.
+- Agente externo (`claude`, `codex`, `kimi`, `opencode`) por processo,
+  sem shell, com o prompt pelo stdin ou como UM argumento, conforme o CLI.
 - MCP do próprio Anotadinho (`anotadinho-cli mcp`): só `propor` escreve.
 
 ## Decisões

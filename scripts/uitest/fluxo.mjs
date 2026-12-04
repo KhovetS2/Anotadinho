@@ -1187,6 +1187,44 @@ const PREENCHER = (rotulo, valor) => `(() => {
 })()`;
 
 fluxo.push({
+  nome: "agente: preset do Kimi Code vem pronto pra usar (545)",
+  async fn(bridge, ctx) {
+    ctx.escrever("---\ntitle: __uitest\ntype: conversa\n---\n");
+    await recarregarEstavel(bridge);
+    await ctx.abrirPagina(bridge, ctx.nomePagina);
+    await esperar(bridge, "document.querySelector('.conversa')", "a conversa");
+    await abrirConfig(bridge);
+
+    const item = `[...document.querySelectorAll('.agente-config__item')].find(b => b.textContent.includes('Kimi Code'))`;
+    await esperar(bridge, `!!${item}`, "o preset do Kimi Code");
+    await bridge.js(`(${item}.click(), true)`);
+    const campo = (rotulo) => `(() => {
+      const c = [...document.querySelectorAll('.agente-config__campo')]
+        .find(c => (c.querySelector('span')||{}).textContent.includes(${JSON.stringify(rotulo)}));
+      return c && c.querySelector('input, textarea, select');
+    })()`;
+    await esperar(bridge, `${campo("Nome")}.value === 'Kimi Code'`, "o formulário do Kimi Code");
+
+    const cfg = await bridge.js(`(() => ({
+      binario: ${campo("Executável")}.value,
+      args: ${campo("Argumentos")}.value,
+      entrada: ${campo("Entrega do prompt")}.value,
+      formato: ${campo("Formato da saída")}.value,
+      pasta: ${campo("Argumento de pasta extra")}.value,
+      sessao: ${campo("Argumento de sessão")}.value,
+      mcp: ${campo("Argumento de config MCP")}.value,
+    }))()`);
+    ctx.assertEq(cfg.binario, "kimi", "executável errado");
+    ctx.assertEq(cfg.args, "-p\n{prompt}\n--output-format\nstream-json", "argumentos errados");
+    ctx.assertEq(cfg.entrada, "argumento", "o -p do Kimi exige o prompt como argumento");
+    ctx.assertEq(cfg.formato, "stream", "a resposta estruturada não está ligada");
+    ctx.assertEq(cfg.pasta, "--add-dir", "pasta extra não configurada");
+    ctx.assertEq(cfg.sessao, "--resume", "continuação de sessão não configurada");
+    ctx.assertEq(cfg.mcp, "", "o Kimi não recebe MCP por uma flag de linha de comando");
+  },
+});
+
+fluxo.push({
   nome: "agente: dá pra criar um agente novo e apontar outro executável (239)",
   async fn(bridge, ctx) {
     const antes = await bridge.js(`localStorage.getItem('anotadinho.adaptadores_agente')`);
