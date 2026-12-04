@@ -17,6 +17,7 @@ use anotadinho_ipc::{
 mod avaliar;
 mod mcp;
 mod projeto;
+mod sync;
 
 use clap::{Parser, Subcommand};
 use std::io::Read;
@@ -192,6 +193,11 @@ enum Command {
     Sprint {
         #[command(subcommand)]
         action: projeto::SprintCommand,
+    },
+    /// Sincronizar o vault com outra máquina da rede local (ciclo 540).
+    Sync {
+        #[command(subcommand)]
+        action: sync::SyncCommand,
     },
     /// Lista as propostas pendentes de revisão.
     Propostas,
@@ -834,6 +840,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Command::Projeto { action } => projeto::run_projeto(&cli.vault, cli.json, action)?,
         Command::Tarefa { action } => projeto::run_tarefa(&cli.vault, action)?,
         Command::Sprint { action } => projeto::run_sprint(&cli.vault, cli.json, action)?,
+        Command::Sync { action } => sync::rodar(&cli.vault, cli.json, action)?,
         Command::Embed { forcar, action } => {
             let vault = cli.vault.clone();
             let json = cli.json;
