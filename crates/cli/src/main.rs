@@ -18,6 +18,7 @@ mod avaliar;
 mod mcp;
 mod projeto;
 mod sync;
+mod voz;
 
 use clap::{Parser, Subcommand};
 use std::io::Read;
@@ -198,6 +199,11 @@ enum Command {
     Sync {
         #[command(subcommand)]
         action: sync::SyncCommand,
+    },
+    /// Voz (ciclo 548): microfone, modelo de transcrição e ditado.
+    Voz {
+        #[command(subcommand)]
+        action: voz::VozCommand,
     },
     /// Lista as propostas pendentes de revisão.
     Propostas,
@@ -850,6 +856,7 @@ fn run(cli: Cli) -> Result<(), String> {
         Command::Tarefa { action } => projeto::run_tarefa(&cli.vault, action)?,
         Command::Sprint { action } => projeto::run_sprint(&cli.vault, cli.json, action)?,
         Command::Sync { action } => sync::rodar(&cli.vault, cli.json, action)?,
+        Command::Voz { action } => voz::rodar(cli.json, action)?,
         Command::Embed { forcar, action } => {
             let vault = cli.vault.clone();
             let json = cli.json;

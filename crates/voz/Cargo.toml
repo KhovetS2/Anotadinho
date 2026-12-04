@@ -1,0 +1,25 @@
+[package]
+name = "anotadinho-voz"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Voz no Anotadinho: microfone, transcrição local e as peças do ditado (ciclo 548)"
+
+[dependencies]
+anotadinho-core = { path = "../core" }
+anotadinho-vault = { path = "../vault" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# Microfone igual na janela, na TUI e no CLI: WASAPI no Windows (puro Rust,
+# compila no alvo gnu), ALSA no Linux. O webview não serve: no WebKitGTK o
+# getUserMedia é recusado calado sem tratar a permissão pelo lado nativo, e
+# a TUI e o CLI nem têm webview.
+cpal = "0.15"
+# Baixar o modelo de transcrição e falar com um servidor de LLM local
+# (llama-server, compatível com a API da OpenAI). rustls: sem OpenSSL no
+# build cruzado pro Windows.
+ureq = { version = "2.10", default-features = false, features = ["tls", "json"] }
+
+[dev-dependencies]
+tempfile = "3.9"

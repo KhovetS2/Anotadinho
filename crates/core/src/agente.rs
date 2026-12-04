@@ -62,7 +62,20 @@ pub fn localizar_cli(
     windows: bool,
     existe: impl Fn(&std::path::Path) -> bool,
 ) -> Option<String> {
-    let nome = if windows { "anotadinho-cli.exe" } else { "anotadinho-cli" };
+    localizar_programa("anotadinho-cli", executavel_atual, path_env, windows, existe)
+}
+
+/// Um programa ao lado do executável do app e, depois, no `PATH` — a
+/// busca do `localizar_cli` pra qualquer nome (o `whisper-cli` da voz,
+/// ciclo 548). `nome` vem sem extensão: no Windows ganha `.exe`.
+pub fn localizar_programa(
+    nome: &str,
+    executavel_atual: Option<&std::path::Path>,
+    path_env: &str,
+    windows: bool,
+    existe: impl Fn(&std::path::Path) -> bool,
+) -> Option<String> {
+    let nome = if windows { format!("{nome}.exe") } else { nome.to_string() };
     let sep_dir = if windows { '\\' } else { '/' };
     // A pasta pelo TEXTO, não por `Path::parent`: no teste, que roda no
     // Linux, `parent` não reconhece `\` e devolveria a pasta errada.

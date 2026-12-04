@@ -1366,3 +1366,39 @@ fn propor_por_trechos_soma_numa_proposta_so() {
     let json = fs::read_to_string(dir.path().join(format!(".anotadinho/propostas/{}.json", ids[0]))).unwrap();
     assert!(json.contains("UM\\nDOIS\\nTRÊS"), "{json}");
 }
+
+/// `voz` (ciclo 548) com as pastas num lugar temporário e um whisper-cli
+/// de mentira: configurar, conferir o estado e ditar de um WAV.
+#[cfg(unix)]
+#[test]
+fn voz_configura_e_dita_de_um_wav() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = setup_vault();
+    let casa = TempDir::new().unwrap();
+    let whisper = casa.path().join("whisper-cli");
+    fs::write(&whisper, "#!/bin/sh\nprintf ' Criar uma tarefa\\n'\n").unwrap();
+    fs::set_permissions(&whisper, fs::Permissions::from_mode(0o755)).unwrap();
+    let modelo = casa.path().join("ggml-falso.bin");
+    fs::write(&modelo, "m").unwrap();
+    let voz = |args: &[&str]| {
+        let mut c = cli(&dir);
+        c.env("XDG_CONFIG_HOME", casa.path().join("cfg")).env("XDG_DATA_HOME", casa.path().join("dados")).arg("voz").args(args);
+        c
+    };
+    voz(&["estado"]).assert().success().stdout(predicates::str::contains("falta"));
+    voz(&["configurar", "--executavel", whisper.to_str().unwrap(), "--modelo", modelo.to_str().unwrap()]).assert().success();
+    voz(&["estado"]).assert().success().stdout(predicates::str::contains("pronto pra ditar"));
+    // Um segundo de "fala" (um seno) a 44,1 kHz estéreo: o CLI converte.
+    let audio = anotadinho_voz::Audio::de_intercalado(
+        &(0..88_200).map(|i| ((i / 2) as f32 * 0.05).sin() * 0.4).collect::<Vec<_>>(),
+        2,
+        44_100,
+    );
+    let wav = casa.path().join("fala.wav");
+    fs::write(&wav, audio.wav()).unwrap();
+    voz(&["ditar", "--arquivo", wav.to_str().unwrap(), "--conversa"])
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("Criar uma tarefa"))
+        .stdout(predicates::str::contains(r#"{"acao":"perguntar","prompt":"Criar uma tarefa"}"#));
+}

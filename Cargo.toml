@@ -8,6 +8,7 @@ members = [
     "crates/cli",
     "crates/tui",
     "crates/sync",
+    "crates/voz",
 ]
 exclude = ["ui", "src-tauri"]
 
