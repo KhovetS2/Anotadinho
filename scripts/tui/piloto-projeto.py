@@ -96,6 +96,10 @@ def main():
         git("add", "soma.js")
         git("commit", "-qm", "início")
         os.makedirs(os.path.join(vault, ".anotadinho"))
+        # Sem janela de silêncio (ciclo 544): o padrão (23h–7h) segurava a
+        # fila e o piloto rodado de madrugada esperava até estourar.
+        with open(os.path.join(vault, ".anotadinho", "guardas.json"), "w") as f:
+            json.dump({"teto_execucoes": 0, "teto_custo_usd": 0, "silencio_de": "", "silencio_ate": ""}, f)
         verificar = "node -e 'process.exit(2)'" if a.falha else "node soma.test.mjs"
         with open(os.path.join(vault, ".anotadinho", "projetos.json"), "w") as f:
             config = {"repositorio": repo, "pausado": False, "verificar": verificar,

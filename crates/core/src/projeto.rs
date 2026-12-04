@@ -259,7 +259,19 @@ pub struct ConfigProjeto {
     /// de ela ir pra pessoa de qualquer jeito.
     #[serde(default = "rodadas_padrao", skip_serializing_if = "e_rodadas_padrao")]
     pub rodadas_de_revisao: u32,
+    /// Os programas que o EXECUTOR roda no terminal sem perguntar (ciclo
+    /// 544). Ausente = [`COMANDOS_PADRAO`]. No `-p` do Claude Code, comando
+    /// que não está aqui é negado — e sem npm, go e git o executor não
+    /// instala, não compila e não testa.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comandos: Option<Vec<String>>,
 }
+
+/// Os comandos de dev que o executor roda sozinho quando o projeto não
+/// diz outros (ciclo 544): instalar, compilar, testar, versionar. Rede
+/// genérica (`curl`), `sudo` e apagar fora do repositório ficam negados.
+pub const COMANDOS_PADRAO: &[&str] =
+    &["npm", "npx", "node", "pnpm", "yarn", "go", "gofmt", "git", "make", "cargo", "python3", "pytest", "uv", "mkdir"];
 
 /// Três rodadas: o bastante pra um ajuste e a correção do ajuste, e pouco
 /// o bastante pra um modelo que não acerta não queimar a tarde em volta.
@@ -302,6 +314,7 @@ impl Default for ConfigProjeto {
             executor: None,
             revisor: None,
             rodadas_de_revisao: rodadas_padrao(),
+            comandos: None,
         }
     }
 }
@@ -316,6 +329,22 @@ impl ConfigProjeto {
     /// O nome do revisor, se há um de verdade.
     pub fn nome_do_revisor(&self) -> Option<&str> {
         self.revisor.as_deref().map(str::trim).filter(|n| !n.is_empty())
+    }
+
+    /// Os programas que o executor roda sozinho (ciclo 544): os do projeto
+    /// (ou o padrão), mais o do comando de verificação — o executor tem que
+    /// conseguir rodar o que o app vai rodar depois dele.
+    pub fn comandos_liberados(&self) -> Vec<String> {
+        let mut fora: Vec<String> = match &self.comandos {
+            Some(c) => c.iter().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect(),
+            None => COMANDOS_PADRAO.iter().map(|x| x.to_string()).collect(),
+        };
+        if let Some(programa) = self.comando_de_verificacao().and_then(|c| c.split_whitespace().next()) {
+            if !fora.iter().any(|x| x == programa) {
+                fora.push(programa.to_string());
+            }
+        }
+        fora
     }
 
     /// O comando de verificação, se há um de verdade.
@@ -1283,6 +1312,16 @@ mod testes {
         let c: ConfigProjeto = serde_json::from_str("{}").unwrap();
         assert_eq!(c, ConfigProjeto::default());
         assert_eq!(c.concorrencia, 1);
+    }
+
+    #[test]
+    fn os_comandos_liberados_sao_o_padrao_mais_o_da_verificacao() {
+        let padrao = ConfigProjeto { verificar: Some("deno task test".into()), ..Default::default() };
+        let l = padrao.comandos_liberados();
+        assert!(l.contains(&"npm".to_string()) && l.contains(&"git".to_string()) && l.last().map(String::as_str) == Some("deno"), "{l:?}");
+        let proprio = ConfigProjeto { comandos: Some(vec!["go".into(), " ".into()]), verificar: Some("go test ./...".into()), ..Default::default() };
+        assert_eq!(proprio.comandos_liberados(), ["go"], "sem repetir o da verificação, sem vazio");
+        assert!(!serde_json::to_string(&ConfigProjeto::default()).unwrap().contains("comandos"), "o padrão não vai pro arquivo");
     }
 
     #[test]

@@ -665,6 +665,30 @@ impl Adaptador {
         ]
     }
 
+    /// Este adaptador com os `comandos` liberados no terminal (ciclo 544).
+    ///
+    /// Só no dialeto do Claude Code (`--mcp-config`), que é quem nega
+    /// comando no `-p`, e só em perfil que escreve: o revisor continua sem
+    /// terminal. Vira UM argumento (`--allowedTools=Bash(npm:*),…`): o
+    /// `--allowedTools` aceita vários valores e engoliria o seguinte.
+    /// Nome com espaço, parêntese, vírgula ou `*` é descartado — a regra é
+    /// montada por concatenação, e um nome assim abriria outra regra.
+    pub fn com_comandos(mut self, comandos: &[String]) -> Self {
+        if self.arg_mcp.trim() != "--mcp-config" || self.so_le() {
+            return self;
+        }
+        let regras: Vec<String> = comandos
+            .iter()
+            .map(|c| c.trim())
+            .filter(|c| !c.is_empty() && !c.chars().any(|x| x.is_whitespace() || "(),*".contains(x)))
+            .map(|c| format!("Bash({c}:*)"))
+            .collect();
+        if !regras.is_empty() {
+            self.args.insert(0, format!("--allowedTools={}", regras.join(",")));
+        }
+        self
+    }
+
     /// O preset é de quem só lê (o revisor)? É o que separa os perfis que
     /// TÊM que poder escrever dos que não podem.
     pub fn so_le(&self) -> bool {
@@ -1537,6 +1561,21 @@ mod tests {
         let outro = Adaptador { arg_mcp: "--mcp".into(), ..base() };
         assert!(!outro.montar_execucao("p", "/m.json", "").args.iter().any(|a| a.starts_with("--allowedTools")));
         assert!(config_mcp("/cli", "/v").contains(&format!("\"{SERVIDOR_MCP}\"")), "o nome liberado é o do servidor");
+    }
+
+    #[test]
+    fn os_comandos_de_dev_viram_uma_regra_so_do_executor_claude() {
+        let cmds: Vec<String> = ["npm", "go", "rm -rf /", "x),Bash(curl", "  "].iter().map(|c| c.to_string()).collect();
+        let exe = Adaptador::default().com_comandos(&cmds);
+        assert_eq!(exe.args[0], "--allowedTools=Bash(npm:*),Bash(go:*)", "o nome que abriria outra regra cai");
+        assert!(exe.validar().is_none());
+        // O revisor (só lê) e quem não fala o dialeto do Claude ficam como estão.
+        let revisor = Adaptador::presets().into_iter().find(|a| a.so_le()).unwrap();
+        assert_eq!(revisor.clone().com_comandos(&cmds).args, revisor.args);
+        let aider = Adaptador::presets().into_iter().find(|a| a.nome.starts_with("aider")).unwrap();
+        assert_eq!(aider.clone().com_comandos(&cmds).args, aider.args);
+        // Sem nenhum comando válido, nada.
+        assert_eq!(Adaptador::default().com_comandos(&[]).args, Adaptador::default().args);
     }
 
     #[test]

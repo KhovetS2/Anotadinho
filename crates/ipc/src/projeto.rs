@@ -246,6 +246,10 @@ pub struct TrabalhoDeTarefa {
     /// Executar ou revisar (ciclo 521).
     #[serde(default)]
     pub papel: projeto::Papel,
+    /// Os programas que o agente roda no terminal sem perguntar (ciclo
+    /// 544). Só o executor recebe; o revisor lê.
+    #[serde(default)]
+    pub comandos: Vec<String>,
 }
 
 /// O que a checagem da fila achou.
@@ -715,6 +719,7 @@ fn reservar_e_preparar(
         cwd: repositorio.to_string(),
         agente: cfg.nome_do_executor().map(str::to_string),
         papel: projeto::Papel::Executor,
+        comandos: cfg.comandos_liberados(),
     }))
 }
 
@@ -1045,6 +1050,7 @@ mod testes {
 
         let rev = handle_tarefas_a_executar(v.clone(), params()).unwrap().iniciar.remove(0);
         assert_eq!((rev.papel, rev.agente.as_deref()), (projeto::Papel::Revisor, Some("tech lead")));
+        assert!(rev.comandos.is_empty(), "o revisor não roda comando");
         assert!(rev.conversa.ends_with("conversas/revisao-001.md"), "{}", rev.conversa);
         assert_ne!(rev.conversa, exe.conversa, "cada agente na sua conversa");
         for esperado in ["revisão 1 de no máximo 3", "-v1", "+v2", "M  app.txt", "VEREDITO: ajustes", "não edite"] {
@@ -1340,6 +1346,7 @@ mod testes {
         pedir_execucao(&v, &c[1]);
         let t = handle_tarefas_a_executar(v, params()).unwrap().iniciar.remove(0);
         assert_eq!(t.agente.as_deref(), Some("aider + Ollama (local)"));
+        assert!(t.comandos.contains(&"npm".to_string()), "o executor leva os comandos de dev: {:?}", t.comandos);
     }
 
     #[test]

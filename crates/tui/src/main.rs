@@ -654,7 +654,9 @@ fn conferir_projetos(estado: &mut Estado, vault: &str, trabalhos: &mut Trabalhos
         // que não existe fecha a tarefa com o motivo: reservada e sem
         // processo, ela prenderia a vaga do projeto.
         let mut adaptador = match anotadinho_core::agente::escolher(t.agente.as_deref(), &estado.preferencias.agentes, &base) {
-            Ok(a) => a,
+            // Os comandos de dev do projeto (ciclo 544): sem eles, o Claude
+            // no `-p` nega npm, go e git, e o executor não testa nada.
+            Ok(a) => a.com_comandos(&t.comandos),
             Err(e) => {
                 let _ = anotadinho_ipc::handle_fechar_tarefa_da_conversa(
                     vault.to_string(),
