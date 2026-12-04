@@ -242,6 +242,15 @@ pub fn page_view(props: &PageViewProps) -> Html {
                     on_reexecutar={props.on_reexecutar.clone()} />
             </>
         },
+        // A sincronização na rede local (ciclo 541).
+        "sincronizacao" => html! {
+            <>
+                { typed_header }
+                <crate::components::sincronizacao_view::SincronizacaoView
+                    vault_path={props.vault_path.clone()}
+                    on_page_selected={props.on_page_selected.clone()} />
+            </>
+        },
         "tags" => html! {
             <>
                 { typed_header }

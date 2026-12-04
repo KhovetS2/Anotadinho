@@ -18,6 +18,7 @@ pub enum Atalho {
     Painel,
     Tags,
     Assets,
+    Sincronizacao,
     Configuracoes,
 }
 
@@ -32,10 +33,11 @@ const PRINCIPAIS: [(Atalho, &str, &str, &str); 8] = [
     (Atalho::Propostas, "propostas", "check-square", "Propostas"),
     (Atalho::Projeto, "projeto", "layout", "Projeto"),
 ];
-const SISTEMA: [(Atalho, &str, &str, &str); 4] = [
+const SISTEMA: [(Atalho, &str, &str, &str); 5] = [
     (Atalho::Painel, "painel", "zap", "Painel do agente"),
     (Atalho::Tags, "tags", "list", "Tags"),
     (Atalho::Assets, "assets", "folder", "Assets"),
+    (Atalho::Sincronizacao, "sincronizacao", "refresh", "Sincronização"),
     (Atalho::Configuracoes, "configuracoes", "settings", "Configurações"),
 ];
 
@@ -45,6 +47,7 @@ pub fn atalho_da_pagina(path: &str, tipo: &str, inicial: &str) -> Atalho {
         _ if path == inicial => Atalho::Inicio,
         ("pages/propostas.md", _) => Atalho::Propostas,
         ("pages/agente.md", _) => Atalho::Painel,
+        (_, "sincronizacao") => Atalho::Sincronizacao,
         (_, "kanban") => Atalho::Kanban,
         (_, "calendar") => Atalho::Calendario,
         (_, "graph") => Atalho::Grafo,

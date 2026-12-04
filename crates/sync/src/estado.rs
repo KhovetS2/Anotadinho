@@ -41,6 +41,27 @@ impl Par {
     }
 }
 
+/// O que a pessoa escolheu pra esta máquina.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Config {
+    /// Atender e se anunciar na rede enquanto o app está aberto.
+    #[serde(default)]
+    pub ligado: bool,
+    /// Sincronizar sozinho com os pares que estiverem por perto.
+    #[serde(default)]
+    pub automatico: bool,
+}
+
+/// O IP desta máquina na rede, pra mostrar a quem vai digitar o endereço.
+///
+/// `connect` em UDP não manda nada: só pede ao sistema a rota, e o endereço
+/// de origem dela é o da interface que sai pra rede.
+pub fn ip_local() -> Option<std::net::IpAddr> {
+    let s = std::net::UdpSocket::bind(("0.0.0.0", 0)).ok()?;
+    s.connect(("192.0.2.1", 9)).ok()?;
+    s.local_addr().ok().map(|a| a.ip()).filter(|ip| !ip.is_unspecified())
+}
+
 /// O estado de sincronização de um vault.
 #[derive(Debug, Clone)]
 pub struct Estado {
@@ -115,6 +136,14 @@ impl Estado {
         d.nome = nome.to_string();
         gravar_json(&self.pasta().join("dispositivo.json"), &d)?;
         Ok(d)
+    }
+
+    pub fn config(&self) -> Config {
+        ler_json(&self.pasta().join("config.json")).unwrap_or_default()
+    }
+
+    pub fn gravar_config(&self, c: &Config) -> Result<(), String> {
+        gravar_json(&self.pasta().join("config.json"), c)
     }
 
     pub fn pares(&self) -> Vec<Par> {

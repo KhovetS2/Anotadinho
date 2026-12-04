@@ -1117,3 +1117,93 @@ pub async fn criar_vault(vault_path: &str) -> Result<Vec<String>, String> {
 pub async fn vault_esta_vazio(vault_path: &str) -> Result<bool, String> {
     chamar("vault_esta_vazio", Args::novo().texto("vaultPath", vault_path)).await
 }
+
+// ── sincronização na rede local (ciclo 541) ─────────────────────────
+
+#[derive(Debug, Clone, Default, PartialEq, serde::Deserialize)]
+pub struct ConfigSync {
+    pub ligado: bool,
+    pub automatico: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, serde::Deserialize)]
+pub struct DispositivoSync {
+    pub id: String,
+    pub nome: String,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+pub struct ParSync {
+    pub id: String,
+    pub nome: String,
+    pub endereco: Option<String>,
+    pub ultima: Option<String>,
+    pub perto: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+pub struct VistoSync {
+    pub id: String,
+    pub nome: String,
+    pub endereco: String,
+    pub pareado: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, serde::Deserialize)]
+pub struct RelatorioSync {
+    pub par: String,
+    pub recebidos: Vec<String>,
+    pub enviados: Vec<String>,
+    pub apagados_aqui: Vec<String>,
+    pub apagados_la: Vec<String>,
+    pub mesclados: Vec<String>,
+    pub conflitos: Vec<String>,
+    pub adiados: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, serde::Deserialize)]
+pub struct PainelSync {
+    pub config: ConfigSync,
+    pub eu: DispositivoSync,
+    pub porta: Option<u16>,
+    pub ip: Option<String>,
+    pub convite: Option<(String, u64)>,
+    pub pares: Vec<ParSync>,
+    pub vistos: Vec<VistoSync>,
+    pub ultimos: Vec<RelatorioSync>,
+    pub erro: Option<String>,
+    pub sincronizando: bool,
+    pub atendidas: u64,
+}
+
+pub async fn sync_painel(vault_path: &str) -> Result<PainelSync, String> {
+    chamar("sync_painel", Args::novo().texto("vaultPath", vault_path)).await
+}
+
+pub async fn sync_configurar(vault_path: &str, ligado: bool, automatico: bool) -> Result<PainelSync, String> {
+    chamar("sync_configurar", Args::novo().texto("vaultPath", vault_path).serde("ligado", &ligado).serde("automatico", &automatico)).await
+}
+
+pub async fn sync_convidar(vault_path: &str) -> Result<String, String> {
+    chamar("sync_convidar", Args::novo().texto("vaultPath", vault_path)).await
+}
+
+pub async fn sync_cancelar_convite(vault_path: &str) -> Result<(), String> {
+    chamar_sem_retorno("sync_cancelar_convite", Args::novo().texto("vaultPath", vault_path)).await
+}
+
+pub async fn sync_parear(vault_path: &str, endereco: &str, codigo: &str) -> Result<String, String> {
+    chamar("sync_parear", Args::novo().texto("vaultPath", vault_path).texto("endereco", endereco).texto("codigo", codigo)).await
+}
+
+pub async fn sync_agora(vault_path: &str, par: Option<&str>) -> Result<Vec<RelatorioSync>, String> {
+    chamar("sync_agora", Args::novo().texto("vaultPath", vault_path).serde("par", &par)).await
+}
+
+pub async fn sync_esquecer(vault_path: &str, par: &str) -> Result<bool, String> {
+    chamar("sync_esquecer", Args::novo().texto("vaultPath", vault_path).texto("par", par)).await
+}
+
+pub async fn sync_renomear(vault_path: &str, nome: &str) -> Result<PainelSync, String> {
+    chamar("sync_renomear", Args::novo().texto("vaultPath", vault_path).texto("nome", nome)).await
+}

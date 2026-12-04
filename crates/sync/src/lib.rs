@@ -18,5 +18,5 @@ pub mod servidor;
 
 pub use cliente::{parear, sincronizar, Relatorio};
 pub use descoberta::{atualizar_pares, procurar, Farol, Ouvinte, Visto};
-pub use estado::{Dispositivo, Estado, Par};
+pub use estado::{ip_local, Config, Dispositivo, Estado, Par};
 pub use servidor::{Servidor, PORTA};

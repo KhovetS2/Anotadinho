@@ -1337,6 +1337,43 @@ pub fn app() -> Html {
         })
     };
 
+    // Como o painel: uma página fixa com tipo próprio (ciclo 541). O
+    // conteúdo é sempre o mesmo, então as duas máquinas criando a página
+    // não viram conflito na primeira sincronização.
+    let abrir_sincronizacao = {
+        let vault_path = vault_path.clone();
+        let on_page_selected = on_page_selected.clone();
+        let list_version = list_version.clone();
+        Callback::from(move |_: ()| {
+            let Some(vault) = (*vault_path).clone() else { return };
+            let on_page_selected = on_page_selected.clone();
+            let list_version = list_version.clone();
+            wasm_bindgen_futures::spawn_local(async move {
+                let path = "pages/sincronizacao.md".to_string();
+                if api::read_page(&vault, &path).await.is_err() {
+                    let md = "---\ntitle: Sincronização\ntype: sincronizacao\n---\n";
+                    let _ = api::write_page(&vault, &path, md).await;
+                    list_version.set(*list_version + 1);
+                }
+                on_page_selected.emit(PageMeta { path, title: "Sincronização".to_string(), section: "pages".to_string() });
+            });
+        })
+    };
+
+    // Acorda a sincronização do vault aberto (ciclo 541): ligada, ela volta
+    // a atender ao reabrir o app, sem precisar abrir a tela.
+    {
+        let vault_path = vault_path.clone();
+        use_effect_with(vault_path.clone(), move |_| {
+            if let Some(v) = (*vault_path).clone() {
+                wasm_bindgen_futures::spawn_local(async move {
+                    let _ = api::sync_painel(&v).await;
+                });
+            }
+            || ()
+        });
+    }
+
     let today_action = {
         let vault_path = vault_path.clone();
         let list_version = list_version.clone();
@@ -1465,10 +1502,12 @@ pub fn app() -> Html {
         let on_palette_action = on_palette_action.clone();
         let abrir_propostas = abrir_propostas.clone();
         let abrir_painel = abrir_painel_do_agente.clone();
+        let abrir_sincronizacao = abrir_sincronizacao.clone();
         Callback::from(move |atalho: Atalho| {
             let (tipo, criar) = match atalho {
                 Atalho::Propostas => return abrir_propostas.emit(()),
                 Atalho::Painel => return abrir_painel.emit(()),
+                Atalho::Sincronizacao => return abrir_sincronizacao.emit(()),
                 Atalho::Tags => return on_palette_action.emit(PaletteAction::ViewTags),
                 Atalho::Assets => return on_palette_action.emit(PaletteAction::ViewAssets),
                 // O menu mora na engrenagem da barra: abrir o dela evita

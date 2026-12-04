@@ -10,6 +10,7 @@ pub mod date_picker;
 pub mod dialog_host;
 pub mod agente_config;
 pub mod agente_painel;
+pub mod sincronizacao_view;
 pub mod construtor_mermaid;
 pub mod conversa_view;
 pub mod pagina_preview;

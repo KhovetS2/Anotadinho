@@ -703,3 +703,68 @@ telas.push({
     }
   },
 });
+
+// ── sincronização na rede local (541) ──────────────────────────────
+
+// A janela atende; um segundo vault, pelo CLI, pareia com o código que a
+// tela mostra. Daí os dois sentidos: o CLI chama a janela, e a janela acha
+// o CLI pelo anúncio e chama ele.
+telas.push({
+  nome: "sincronização: parear pelo código da tela e trocar arquivos nos dois sentidos (541)",
+  async fn(bridge, ctx) {
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const { execFileSync, spawn } = await import("node:child_process");
+    const CLI = `${process.cwd()}/target/debug/anotadinho-cli`;
+    const outro = fs.mkdtempSync(`${os.tmpdir()}/uitest-sync-`);
+    const vault = fs.realpathSync(ctx.vault);
+    const pagina = `${vault}/pages/sincronizacao.md`;
+    const tinhaPagina = fs.existsSync(pagina);
+    const cli = (...args) => execFileSync(CLI, ["--vault", outro, ...args], { encoding: "utf8", timeout: 20000 });
+    const painel = () => bridge.js(`window.__TAURI_INTERNALS__.invoke('sync_painel', { vaultPath: ${JSON.stringify(vault)} })`);
+    const antes = await painel();
+    let servir = null;
+    try {
+      fs.mkdirSync(`${outro}/pages`);
+      fs.writeFileSync(`${outro}/pages/__uitest_sync_a.md`, "---\ntitle: __uitest_sync_a\n---\nveio do outro vault\n");
+      cli("sync", "eu", "--nome", "uitest-maquina");
+
+      await clicar(bridge, '.atalhos__item[data-atalho="sincronizacao"]', "o atalho Sincronização");
+      await clicar(bridge, ".sincronia__convidar", "gerar código");
+      await esperar(bridge, "!!document.querySelector('.sincronia__codigo')", "o código na tela");
+      const codigo = await bridge.js("document.querySelector('.sincronia__codigo').textContent.trim()");
+      const porta = (await painel()).porta;
+      ctx.assert(porta > 0, "o serviço não ligou");
+      cli("sync", "parear", `127.0.0.1:${porta}`, codigo);
+      await esperar(bridge, "[...document.querySelectorAll('.sincronia__item .sincronia__nome')].some(e => e.textContent === 'uitest-maquina')", "o par na lista", 8000);
+      ctx.assert(await bridge.js("!document.querySelector('.sincronia__codigo')"), "o convite devia sumir depois de usado");
+
+      // O CLI chama a janela.
+      cli("sync", "agora", "--endereco", `127.0.0.1:${porta}`);
+      ctx.assert(fs.existsSync(`${vault}/pages/__uitest_sync_a.md`), "o arquivo do outro vault não chegou aqui");
+      ctx.assert(fs.existsSync(`${outro}/pages/sincronizacao.md`), "o vault daqui não chegou lá");
+
+      // A janela acha o CLI pelo anúncio e chama ele.
+      fs.writeFileSync(`${outro}/pages/__uitest_sync_b.md`, "---\ntitle: __uitest_sync_b\n---\nsegunda\n");
+      servir = spawn(CLI, ["--vault", outro, "sync", "servir", "--porta", "0"], { stdio: "ignore" });
+      await esperar(bridge, "!!document.querySelector('.sincronia__item[data-par] .sincronia__ponto--perto')", "o par aparecer na rede", 15000);
+      await clicar(bridge, ".sincronia__agora", "sincronizar agora");
+      await esperar(bridge, "document.querySelector('.sincronia__aviso')?.textContent.includes('uitest-maquina')", "o resumo da sincronização", 15000);
+      ctx.assert(fs.existsSync(`${vault}/pages/__uitest_sync_b.md`), "a janela não trouxe o arquivo novo");
+
+      await clicar(bridge, ".sincronia__esquecer", "esquecer o par");
+      await esperar(bridge, "!document.querySelector('.sincronia__item[data-par]')", "o par sair da lista");
+    } finally {
+      if (servir) servir.kill();
+      for (const f of ["__uitest_sync_a.md", "__uitest_sync_b.md"]) fs.rmSync(`${vault}/pages/${f}`, { force: true });
+      if (!tinhaPagina) fs.rmSync(pagina, { force: true });
+      fs.rmSync(outro, { recursive: true, force: true });
+      const depois = await painel();
+      for (const p of depois.pares.filter((p) => p.nome === "uitest-maquina")) {
+        await bridge.js(`window.__TAURI_INTERNALS__.invoke('sync_esquecer', { vaultPath: ${JSON.stringify(vault)}, par: ${JSON.stringify(p.id)} })`);
+      }
+      await bridge.js(`window.__TAURI_INTERNALS__.invoke('sync_configurar', { vaultPath: ${JSON.stringify(vault)}, ligado: ${antes.config.ligado}, automatico: ${antes.config.automatico} })`);
+      await recarregarEstavel(bridge);
+    }
+  },
+});

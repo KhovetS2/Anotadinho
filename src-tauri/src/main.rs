@@ -5,6 +5,8 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod sincronia;
+
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -1642,6 +1644,7 @@ fn main() {
                 .build(),
         )
         .manage(AppWatchers(Mutex::new(HashMap::new())))
+        .manage(sincronia::Servicos::default())
         .invoke_handler(tauri::generate_handler![
             ping,
             memoria_do_rust,
@@ -1714,6 +1717,14 @@ fn main() {
             dependencias_da_tarefa,
             mudancas_da_tarefa,
             renumerar_tarefa,
+            sincronia::sync_painel,
+            sincronia::sync_configurar,
+            sincronia::sync_convidar,
+            sincronia::sync_cancelar_convite,
+            sincronia::sync_parear,
+            sincronia::sync_agora,
+            sincronia::sync_esquecer,
+            sincronia::sync_renomear,
             alternar_item_da_tarefa,
             comentar_tarefa,
             anexar_na_tarefa,

@@ -125,6 +125,13 @@ fn icon_body(name: &str) -> Html {
             <line x1="6" y1="6" x2="6" y2="18"/>
             <line x1="6" y1="10" x2="18" y2="10"/>
         </> },
+        // Duas setas em roda: sincronizar (ciclo 541).
+        "refresh" => html! { <>
+            <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+            <path d="M21 3v5h-5"/>
+            <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+            <path d="M8 16H3v5"/>
+        </> },
         "zap" => html! {
             <polygon points="13,2 4,14 11,14 10,22 20,9 13,9"/>
         },
