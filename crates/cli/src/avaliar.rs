@@ -200,11 +200,18 @@ mod testes {
     fn falso(modo: &str) -> Adaptador {
         Adaptador {
             nome: "falso".into(),
-            binario: concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/uitest/agente-falso.sh").into(),
+            binario: anotadinho_core::agente::agente_falso_em(env!("CARGO_MANIFEST_DIR")),
             args: vec![modo.into(), "{prompt}".into()],
             formato: anotadinho_core::agente::FormatoSaida::Texto,
             timeout_s: 30,
-            entrada: anotadinho_core::agente::EntradaPrompt::Argumento,
+            // O prompt da suíte tem quebras de linha, e a biblioteca padrão
+            // recusa isso como argumento de um `.cmd`: no Windows vai pelo
+            // stdin, que é o que o `.ps1` lê quando falta o argumento.
+            entrada: if cfg!(windows) {
+                anotadinho_core::agente::EntradaPrompt::Stdin
+            } else {
+                anotadinho_core::agente::EntradaPrompt::Argumento
+            },
             ..Adaptador::default()
         }
     }

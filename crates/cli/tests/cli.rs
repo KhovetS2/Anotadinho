@@ -1110,27 +1110,30 @@ fn contexto_mostra_a_etapa_de_cada_artefato() {
 fn a_suite_de_avaliacao_passa_com_o_agente_falso() {
     let raiz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
     let tarefas = raiz.join("avaliacao/tarefas-falso.json");
-    let agente = raiz.join("scripts/uitest/agente-falso.sh");
+    // `.sh` fora do Windows, `.cmd` nele (ele não executa shebang). O
+    // prompt da suíte tem quebras de linha, que um `.cmd` não aceita como
+    // argumento: no Windows ele vai pelo stdin.
+    let agente = raiz.join("scripts/uitest").join(anotadinho_core::agente::script_do_agente_falso(cfg!(windows)));
     let cli = assert_cmd::cargo::cargo_bin("anotadinho-cli");
-    let saida = Command::cargo_bin("anotadinho-cli")
-        .unwrap()
-        .env("ANOTADINHO_CLI", &cli)
-        .args([
-            "--vault",
-            "/tmp",
-            "avaliar",
-            "--tarefas",
-            tarefas.to_str().unwrap(),
-            "--agente",
-            agente.to_str().unwrap(),
-            "--arg=--propor",
-            "--arg",
-            "{prompt}",
-            "--timeout-s",
-            "30",
-        ])
-        .output()
-        .expect("roda a suíte");
+    let mut comando = Command::cargo_bin("anotadinho-cli").unwrap();
+    comando.env("ANOTADINHO_CLI", &cli).args([
+        "--vault",
+        "/tmp",
+        "avaliar",
+        "--tarefas",
+        tarefas.to_str().unwrap(),
+        "--agente",
+        agente.to_str().unwrap(),
+        "--arg=--propor",
+        "--arg",
+        "{prompt}",
+        "--timeout-s",
+        "30",
+    ]);
+    if cfg!(windows) {
+        comando.arg("--prompt-por-stdin");
+    }
+    let saida = comando.output().expect("roda a suíte");
     let texto = String::from_utf8_lossy(&saida.stdout);
     assert!(saida.status.success(), "{texto}{}", String::from_utf8_lossy(&saida.stderr));
     assert!(texto.contains("2/2 tarefas passaram"), "{texto}");

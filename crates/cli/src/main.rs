@@ -256,6 +256,11 @@ enum Command {
         /// A saída é `stream-json` (Claude Code) em vez de texto.
         #[arg(long)]
         stream: bool,
+        /// Entrega o prompt pelo stdin em vez de pelo `{prompt}`. No
+        /// Windows um agente `.cmd` não aceita prompt de várias linhas
+        /// como argumento (e todo prompt da suíte tem quebras).
+        #[arg(long)]
+        prompt_por_stdin: bool,
     },
     /// Sobe um servidor MCP por stdio expondo o vault (ciclo 205).
     ///
@@ -783,7 +788,7 @@ fn run(cli: Cli) -> Result<(), String> {
                 std::process::exit(2);
             }
         }
-        Command::Avaliar { tarefas, so, agente, args, timeout_s, stream } => {
+        Command::Avaliar { tarefas, so, agente, args, timeout_s, stream, prompt_por_stdin } => {
             let lista = avaliar::ler_tarefas(&tarefas)?;
             if lista.is_empty() {
                 return Err(format!("{tarefas}: nenhuma tarefa"));
@@ -799,8 +804,12 @@ fn run(cli: Cli) -> Result<(), String> {
                     anotadinho_core::agente::FormatoSaida::Texto
                 },
                 // Os `args` vêm da linha de comando, com `{prompt}`: o
-                // stdin do perfil padrão (ciclo 449) não vale pra eles.
-                entrada: anotadinho_core::agente::EntradaPrompt::Argumento,
+                // stdin do perfil padrão (ciclo 449) só vale se pedido.
+                entrada: if prompt_por_stdin {
+                    anotadinho_core::agente::EntradaPrompt::Stdin
+                } else {
+                    anotadinho_core::agente::EntradaPrompt::Argumento
+                },
                 ..Default::default()
             };
             println!("avaliando {} tarefa(s) com {}", lista.len(), adaptador.binario);

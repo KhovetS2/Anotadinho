@@ -307,10 +307,10 @@ mod testes_de_uso {
     /// registro de execuções guarda.
     #[test]
     fn o_uso_do_stream_chega_ao_trabalho() {
-        let falso = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/uitest/agente-falso.sh");
+        let falso = anotadinho_core::agente::agente_falso_em(env!("CARGO_MANIFEST_DIR"));
         let adaptador = Adaptador {
             nome: "falso".into(),
-            binario: falso.into(),
+            binario: falso,
             args: vec!["--stream".into(), "{prompt}".into()],
             formato: FormatoSaida::StreamJson,
             timeout_s: 30,
@@ -332,10 +332,10 @@ mod testes_de_uso {
     /// Ciclo 524: o agente de TEXTO que conta o consumo (o aider) também.
     #[test]
     fn o_uso_do_aider_chega_ao_trabalho() {
-        let falso = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/uitest/agente-falso.sh");
+        let falso = anotadinho_core::agente::agente_falso_em(env!("CARGO_MANIFEST_DIR"));
         let adaptador = Adaptador {
             nome: "falso".into(),
-            binario: falso.into(),
+            binario: falso,
             args: vec!["--aider".into(), "{prompt}".into()],
             formato: FormatoSaida::Texto,
             timeout_s: 30,
