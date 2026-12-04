@@ -53,6 +53,7 @@ pub enum Pedido {
     Sincronizar,
     ConvidarPraSincronia,
     AlternarSincronia,
+    AlternarSincroniaAutomatica,
     ParesDaSincronia,
     ParearSincronia(String),
     RenumerarTarefa { caminho: String, numero: Option<u32> },
@@ -794,6 +795,7 @@ const COMANDOS: &[(&str, &str)] = &[
     ("Sincronizar: gerar código de pareamento", "sync-convidar"),
     ("Sincronizar: parear com outra máquina…", "sync-parear"),
     ("Sincronizar: atender na rede (liga/desliga)", "sync-atender"),
+    ("Sincronizar: automático com quem estiver na rede (liga/desliga)", "sync-automatico"),
     ("Sincronizar: ver pares", "sync-pares"),
     ("Git: status e sincronizar…", "git"),
     ("Git: pull", "git-pull"),
@@ -1042,6 +1044,7 @@ pub(super) fn executar(e: &mut Estado, chave: &str) {
         "sync-agora" => e.pedidos.push(Pedido::Sincronizar),
         "sync-convidar" => e.pedidos.push(Pedido::ConvidarPraSincronia),
         "sync-atender" => e.pedidos.push(Pedido::AlternarSincronia),
+        "sync-automatico" => e.pedidos.push(Pedido::AlternarSincroniaAutomatica),
         "sync-pares" => e.pedidos.push(Pedido::ParesDaSincronia),
         "sync-parear" => {
             e.modal = Some(Modal::Entrada {

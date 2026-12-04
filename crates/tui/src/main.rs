@@ -1640,16 +1640,9 @@ fn atender(estado: &mut Estado, vault: &str, trabalhos: &mut Trabalhos, fila: &m
                     anotadinho_ipc::handle_git_status(vault.to_string())
                         .map(|l| l.into_iter().map(|f| (f.status, f.path)).collect()),
                 ),
-                Pedido::Sincronizar => match sincronia::agora(vault, &agora_local()) {
-                    Ok(resumo) => {
-                        recarregar(estado);
-                        if let Some(p) = estado.paginas.get(estado.pagina).map(|p| p.path.clone()) {
-                            abrir(estado, vault, &p);
-                        }
-                        estado.aviso = Some(resumo);
-                    }
-                    Err(e) => estado.aviso = Some(e),
-                },
+                // Começa em fundo; o resumo chega por `colher_sincronia`.
+                Pedido::Sincronizar => estado.aviso = Some(sincronia::agora(vault, &agora_local()).unwrap_or_else(|e| e)),
+                Pedido::AlternarSincroniaAutomatica => estado.aviso = Some(sincronia::alternar_automatico(vault).unwrap_or_else(|e| e)),
                 Pedido::ConvidarPraSincronia => estado.aviso = Some(sincronia::convidar(vault).unwrap_or_else(|e| e)),
                 Pedido::AlternarSincronia => estado.aviso = Some(sincronia::alternar(vault).unwrap_or_else(|e| e)),
                 Pedido::ParesDaSincronia => app::modais::mostrar_pares_da_sincronia(estado, sincronia::pares(vault)),
@@ -2423,6 +2416,18 @@ fn main() -> Result<(), String> {
     resultado
 }
 
+/// Mostra o que a sincronização em fundo terminou. Se ela mexeu no disco,
+/// relê pelo mesmo caminho da mudança vinda de fora: ele respeita o que
+/// está digitado e ainda não gravou (salvar antes gravaria a versão velha
+/// por cima da que acabou de chegar), e conta as propostas novas.
+fn colher_sincronia(estado: &mut Estado, vault: &str) {
+    let Some((aviso, mexeu)) = sincronia::colher() else { return };
+    if mexeu {
+        vigiar_disco(estado, vault, true);
+    }
+    estado.aviso = Some(aviso);
+}
+
 fn laco<B: ratatui::backend::Backend>(
     term: &mut Terminal<B>,
     estado: &mut Estado,
@@ -2473,6 +2478,11 @@ fn laco<B: ratatui::backend::Backend>(
             if voltas_sem_tecla % 12 == 0 && estado.especial.as_ref().is_some_and(|x| x.tipo == TipoEspecial::Projeto) {
                 carregar_especial(estado, vault, TipoEspecial::Projeto);
             }
+            // O automático da sincronização (ciclo 547): ~45 s (180 voltas).
+            if voltas_sem_tecla % 180 == 0 && sincronia::vigiar(vault, &agora_local()) {
+                estado.aviso = Some("sincronizando com as máquinas na rede…".into());
+            }
+            colher_sincronia(estado, vault);
             acompanhar(estado, vault, trabalhos, fila);
             colher_fechadas(estado, vault);
             atender(estado, vault, trabalhos, fila);
