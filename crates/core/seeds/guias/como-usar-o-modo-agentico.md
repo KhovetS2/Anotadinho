@@ -8,7 +8,7 @@ tags:
 # Como usar o modo agêntico
 
 Passo a passo de operar o Anotadinho com um modelo. Pressupõe o agente
-já instalado (`claude`, `codex` ou `opencode`).
+já instalado (`claude`, `codex`, `kimi` ou `opencode`).
 
 {{ type: "callout" }}
 variant: info
@@ -30,6 +30,17 @@ Nas preferências do app. O contrato é `{prompt}` na linha de comando:
 
 Executável com espaço é recusado de propósito — quase sempre é uma linha
 de shell colada.
+
+### Kimi Code
+
+Instale o Kimi Code CLI e rode `kimi login` uma vez. Em **Agentes**,
+escolha o preset **Kimi Code**: ele chama `kimi -p {prompt}
+--output-format stream-json`, mostra o progresso e continua a sessão na
+pergunta seguinte.
+
+O preset usa o modelo padrão configurado no Kimi CLI. Para usar outro,
+acrescente `-m` e o alias do modelo aos argumentos do agente. A chave de
+API e o provedor continuam sendo configuração do Kimi, não do vault.
 
 ## 2. Conversar
 

@@ -246,6 +246,10 @@ pub struct TrabalhoDeTarefa {
     /// Executar ou revisar (ciclo 521).
     #[serde(default)]
     pub papel: projeto::Papel,
+    /// Os programas que o agente roda no terminal sem perguntar (ciclo
+    /// 544). Só o executor recebe; o revisor lê.
+    #[serde(default)]
+    pub comandos: Vec<String>,
 }
 
 /// O que a checagem da fila achou.
@@ -468,6 +472,33 @@ pub struct EstadoDoProjeto {
 
 /// O estado de um projeto pra tela, sem efeito nenhum.
 pub fn handle_estado_do_projeto(vault_path: String, slug: String) -> Result<EstadoDoProjeto, String> {
+    handle_estado_do_projeto_em(vault_path, slug, None)
+}
+
+/// [`handle_estado_do_projeto`] sabendo a hora (`"AAAA-MM-DD HH:MM"`):
+/// com tarefa esperando a fila, o freio do dia entra nos avisos (ciclo
+/// 543). Sem isto, a tarefa pedida à meia-noite ficava em Executar até as
+/// 7h, e a janela não dizia por quê — o motivo só ia pro console. O ipc
+/// não tem relógio: a hora vem de quem chama.
+pub fn handle_estado_do_projeto_em(vault_path: String, slug: String, agora: Option<String>) -> Result<EstadoDoProjeto, String> {
+    let mut e = estado_do_projeto_sem_freio(vault_path.clone(), slug)?;
+    let esperando = e.tarefas.iter().any(|t| t.etapa == EtapaTarefa::Executar || crate::revisao::espera_a_fila(t));
+    if let (Some(agora), true) = (agora.filter(|a| !a.trim().is_empty()), esperando) {
+        let freio = crate::handle_freio_do_dia(vault_path, agora)?;
+        if freio.parou() {
+            e.avisos.insert(
+                0,
+                format!(
+                    "fila parada pelo freio do dia: {} — o horário e os limites ficam no painel do agente, em \"Até onde ele pode ir sozinho\"",
+                    freio.motivo()
+                ),
+            );
+        }
+    }
+    Ok(e)
+}
+
+fn estado_do_projeto_sem_freio(vault_path: String, slug: String) -> Result<EstadoDoProjeto, String> {
     let caminho = projeto::caminho_do_projeto(&slug);
     let texto = handle_read_page(vault_path.clone(), caminho.clone())?;
     let p = Projeto::ler(&caminho, &texto).ok_or_else(|| format!("{caminho} não é um projeto"))?;
@@ -715,6 +746,7 @@ fn reservar_e_preparar(
         cwd: repositorio.to_string(),
         agente: cfg.nome_do_executor().map(str::to_string),
         papel: projeto::Papel::Executor,
+        comandos: cfg.comandos_liberados(),
     }))
 }
 
@@ -1045,6 +1077,7 @@ mod testes {
 
         let rev = handle_tarefas_a_executar(v.clone(), params()).unwrap().iniciar.remove(0);
         assert_eq!((rev.papel, rev.agente.as_deref()), (projeto::Papel::Revisor, Some("tech lead")));
+        assert!(rev.comandos.is_empty(), "o revisor não roda comando");
         assert!(rev.conversa.ends_with("conversas/revisao-001.md"), "{}", rev.conversa);
         assert_ne!(rev.conversa, exe.conversa, "cada agente na sua conversa");
         for esperado in ["revisão 1 de no máximo 3", "-v1", "+v2", "M  app.txt", "VEREDITO: ajustes", "não edite"] {
@@ -1328,6 +1361,23 @@ mod testes {
     }
 
     #[test]
+    fn a_tela_diz_quando_o_freio_do_dia_segura_a_fila() {
+        // O caso relatado (ciclo 543): a tarefa foi pra Executar às 00:13,
+        // dentro do silêncio padrão (23h–7h), e a tela não dizia nada.
+        let (_g, _r, v, c) = montar(1);
+        pedir_execucao(&v, &c[0]);
+        let noite = handle_estado_do_projeto_em(v.clone(), "saas".into(), Some("2026-10-27 00:13".into())).unwrap();
+        assert!(noite.avisos[0].contains("freio do dia") && noite.avisos[0].contains("silêncio até 07:00"), "{:?}", noite.avisos);
+        let dia = handle_estado_do_projeto_em(v.clone(), "saas".into(), Some("2026-10-27 10:00".into())).unwrap();
+        assert!(!dia.avisos.iter().any(|a| a.contains("freio")), "{:?}", dia.avisos);
+        assert!(!handle_estado_do_projeto(v.clone(), "saas".into()).unwrap().avisos.iter().any(|a| a.contains("freio")), "sem hora, sem freio");
+        // Sem nada esperando, o freio não é assunto do projeto.
+        handle_mudar_etapa_tarefa(v.clone(), c[0].clone(), EtapaTarefa::Pronta).unwrap();
+        let parado = handle_estado_do_projeto_em(v, "saas".into(), Some("2026-10-27 00:13".into())).unwrap();
+        assert!(!parado.avisos.iter().any(|a| a.contains("freio")), "{:?}", parado.avisos);
+    }
+
+    #[test]
     fn a_tarefa_reservada_diz_o_executor_do_projeto() {
         let (_g, _r, v, c) = montar(2);
         pedir_execucao(&v, &c[0]);
@@ -1340,6 +1390,7 @@ mod testes {
         pedir_execucao(&v, &c[1]);
         let t = handle_tarefas_a_executar(v, params()).unwrap().iniciar.remove(0);
         assert_eq!(t.agente.as_deref(), Some("aider + Ollama (local)"));
+        assert!(t.comandos.contains(&"npm".to_string()), "o executor leva os comandos de dev: {:?}", t.comandos);
     }
 
     #[test]

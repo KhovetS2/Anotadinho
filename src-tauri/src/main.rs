@@ -695,7 +695,9 @@ fn avaliar_projetos(
         // que não existe fecha a tarefa com o motivo: reservada e sem
         // processo, ela prenderia a vaga do projeto.
         let mut a = match anotadinho_core::agente::escolher(t.agente.as_deref(), &opcoes, &adaptador) {
-            Ok(a) => a,
+            // Os comandos de dev do projeto (ciclo 544): sem eles, o Claude
+            // no `-p` nega npm, go e git, e o executor não testa nada.
+            Ok(a) => a.com_comandos(&t.comandos),
             Err(e) => {
                 let _ = anotadinho_ipc::handle_fechar_tarefa_da_conversa(
                     vault_path.clone(),
@@ -740,8 +742,14 @@ fn criar_projeto(vault_path: String, titulo: String, hoje: String) -> Result<ano
 }
 
 #[tauri::command]
-fn estado_do_projeto(vault_path: String, slug: String) -> Result<anotadinho_ipc::EstadoDoProjeto, String> {
-    anotadinho_ipc::handle_estado_do_projeto(vault_path, slug)
+fn estado_do_projeto(
+    vault_path: String,
+    slug: String,
+    // A hora da tela (ciclo 543): com ela, o freio do dia entra nos avisos
+    // do cabeçalho. Opcional: uma UI de antes não manda, e fica sem.
+    agora: Option<String>,
+) -> Result<anotadinho_ipc::EstadoDoProjeto, String> {
+    anotadinho_ipc::handle_estado_do_projeto_em(vault_path, slug, agora)
 }
 
 #[tauri::command]

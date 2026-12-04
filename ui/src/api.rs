@@ -826,8 +826,17 @@ pub async fn mudancas_da_tarefa(vault_path: &str, caminho: &str) -> Result<Mudan
     chamar("mudancas_da_tarefa", Args::novo().texto("vaultPath", vault_path).texto("caminho", caminho)).await
 }
 
+/// Manda a hora da tela: é o que deixa o cabeçalho dizer que o freio do
+/// dia segura a fila (ciclo 543).
 pub async fn estado_do_projeto(vault_path: &str, slug: &str) -> Result<EstadoDoProjeto, String> {
-    chamar("estado_do_projeto", Args::novo().texto("vaultPath", vault_path).texto("slug", slug)).await
+    chamar(
+        "estado_do_projeto",
+        Args::novo()
+            .texto("vaultPath", vault_path)
+            .texto("slug", slug)
+            .texto("agora", &crate::state::agora_legivel()),
+    )
+    .await
 }
 
 pub async fn gravar_config_do_projeto(

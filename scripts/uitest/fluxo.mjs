@@ -1187,6 +1187,44 @@ const PREENCHER = (rotulo, valor) => `(() => {
 })()`;
 
 fluxo.push({
+  nome: "agente: preset do Kimi Code vem pronto pra usar (545)",
+  async fn(bridge, ctx) {
+    ctx.escrever("---\ntitle: __uitest\ntype: conversa\n---\n");
+    await recarregarEstavel(bridge);
+    await ctx.abrirPagina(bridge, ctx.nomePagina);
+    await esperar(bridge, "document.querySelector('.conversa')", "a conversa");
+    await abrirConfig(bridge);
+
+    const item = `[...document.querySelectorAll('.agente-config__item')].find(b => b.textContent.includes('Kimi Code'))`;
+    await esperar(bridge, `!!${item}`, "o preset do Kimi Code");
+    await bridge.js(`(${item}.click(), true)`);
+    const campo = (rotulo) => `(() => {
+      const c = [...document.querySelectorAll('.agente-config__campo')]
+        .find(c => (c.querySelector('span')||{}).textContent.includes(${JSON.stringify(rotulo)}));
+      return c && c.querySelector('input, textarea, select');
+    })()`;
+    await esperar(bridge, `${campo("Nome")}.value === 'Kimi Code'`, "o formulário do Kimi Code");
+
+    const cfg = await bridge.js(`(() => ({
+      binario: ${campo("Executável")}.value,
+      args: ${campo("Argumentos")}.value,
+      entrada: ${campo("Entrega do prompt")}.value,
+      formato: ${campo("Formato da saída")}.value,
+      pasta: ${campo("Argumento de pasta extra")}.value,
+      sessao: ${campo("Argumento de sessão")}.value,
+      mcp: ${campo("Argumento de config MCP")}.value,
+    }))()`);
+    ctx.assertEq(cfg.binario, "kimi", "executável errado");
+    ctx.assertEq(cfg.args, "-p\n{prompt}\n--output-format\nstream-json", "argumentos errados");
+    ctx.assertEq(cfg.entrada, "argumento", "o -p do Kimi exige o prompt como argumento");
+    ctx.assertEq(cfg.formato, "stream", "a resposta estruturada não está ligada");
+    ctx.assertEq(cfg.pasta, "--add-dir", "pasta extra não configurada");
+    ctx.assertEq(cfg.sessao, "--resume", "continuação de sessão não configurada");
+    ctx.assertEq(cfg.mcp, "", "o Kimi não recebe MCP por uma flag de linha de comando");
+  },
+});
+
+fluxo.push({
   nome: "agente: dá pra criar um agente novo e apontar outro executável (239)",
   async fn(bridge, ctx) {
     const antes = await bridge.js(`localStorage.getItem('anotadinho.adaptadores_agente')`);
@@ -3709,6 +3747,42 @@ fluxo.push({
       else fs.writeFileSync(cfgArq, cfgAntes);
       p.limpar();
       fs.rmSync(repo, { recursive: true, force: true });
+    }
+  },
+});
+
+// ── ciclo 543: o cabeçalho diz que o freio do dia segura a fila ─────
+
+fluxo.push({
+  nome: "projeto: o cabeçalho diz quando o freio do dia segura a fila (543)",
+  async fn(bridge, ctx) {
+    const fs = await import("node:fs");
+    const slug = `uitest-freio-${Date.now()}`;
+    const p = await projetoNoVault(ctx, slug, [[1, "executar", "Pedida de madrugada"]]);
+    // Um silêncio que cobre a hora do teste (o relato: pedida às 00:13,
+    // dentro do 23h–7h padrão). O arquivo da pessoa volta inteiro.
+    const arq = `${ctx.vault}/.anotadinho/guardas.json`;
+    const antes = fs.existsSync(arq) ? fs.readFileSync(arq, "utf8") : null;
+    const cfgArq = `${ctx.vault}/.anotadinho/projetos.json`;
+    const cfgAntes = fs.existsSync(cfgArq) ? fs.readFileSync(cfgArq, "utf8") : null;
+    const cfg = cfgAntes ? JSON.parse(cfgAntes) : {};
+    // Pausada: o freio é o assunto, e a fila pausada não reservaria nada.
+    cfg[slug] = { pausado: true, concorrencia: 1 };
+    try {
+      fs.mkdirSync(`${ctx.vault}/.anotadinho`, { recursive: true });
+      fs.writeFileSync(cfgArq, JSON.stringify(cfg, null, 2));
+      fs.writeFileSync(arq, JSON.stringify({ teto_execucoes: 20, teto_custo_usd: 5, silencio_de: "00:00", silencio_ate: "23:59" }));
+      await recarregarEstavel(bridge);
+      await abrirPeloCaminho(bridge, `pages/projetos/${slug}/projeto`);
+      await esperar(bridge, "[...document.querySelectorAll('.projeto__aviso, .projeto__avisos li, .projeto__avisos *')].some(e => e.textContent.includes('freio do dia'))", "o aviso do freio no cabeçalho");
+      const texto = await bridge.js("[...document.querySelectorAll('.projeto__aviso, .projeto__avisos li, .projeto__avisos *')].map(e => e.textContent).find(t => t.includes('freio do dia'))");
+      ctx.assert(texto.includes("silêncio até 23:59") && texto.includes("Até onde ele pode ir sozinho"), `o aviso: ${texto}`);
+    } finally {
+      if (antes === null) fs.rmSync(arq, { force: true });
+      else fs.writeFileSync(arq, antes);
+      if (cfgAntes === null) fs.rmSync(cfgArq, { force: true });
+      else fs.writeFileSync(cfgArq, cfgAntes);
+      p.limpar();
     }
   },
 });

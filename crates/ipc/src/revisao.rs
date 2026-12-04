@@ -82,6 +82,8 @@ pub(crate) fn reservar_revisao(
         cwd: repo.to_string(),
         agente: Some(nome.to_string()),
         papel: Papel::Revisor,
+        // O revisor lê e julga; quem roda comando é o executor (544).
+        comandos: Vec::new(),
     }))
 }
 

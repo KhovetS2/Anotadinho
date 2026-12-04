@@ -1,7 +1,7 @@
 //! Configuração do agente externo (ciclo 202).
 //!
 //! O Anotadinho não embute modelo nenhum: ele INVOCA o que você já usa —
-//! `claude`, `codex`, `opencode` ou qualquer outro CLI que aceite um
+//! `claude`, `codex`, `kimi`, `opencode` ou qualquer outro CLI que aceite um
 //! prompt e escreva a resposta na saída padrão.
 //!
 //! O piso do contrato é deliberadamente baixo: **um disparo por vez**.
@@ -269,8 +269,7 @@ pub enum FormatoSaida {
     Texto,
     /// Uma linha = um evento JSON, transmitido conforme acontece.
     ///
-    /// Entende os dois dialetos que os agentes suportados falam, e eles
-    /// não se confundem porque usam nomes de evento disjuntos:
+    /// Entende os quatro dialetos dos presets com streaming:
     ///
     /// - **Claude Code** (`--output-format stream-json --verbose`):
     ///   eventos `assistant` com o texto e as ferramentas, `result`
@@ -278,6 +277,11 @@ pub enum FormatoSaida {
     /// - **Codex** (`exec --json`): `item.completed` com
     ///   `agent_message` (texto) ou `command_execution` (comando
     ///   rodado); a resposta é o ÚLTIMO `agent_message`.
+    /// - **Kimi Code** (`--output-format stream-json`): mensagens com
+    ///   `role: assistant`, texto em `content` e ferramentas em
+    ///   `tool_calls`; a resposta é a última mensagem.
+    /// - **opencode** (`--format json`): eventos `text`, `tool_use` e
+    ///   `step_finish`; a resposta é o último `text`.
     ///
     /// Sem nenhum evento reconhecido, o texto acumulado serve de
     /// resposta — melhor entregar algo do que falhar pelo formato.
@@ -565,6 +569,30 @@ impl Adaptador {
                 formato: FormatoSaida::StreamJson,
                 entrada: EntradaPrompt::Stdin,
             },
+            // Medido em 2026-11-01 com o Kimi Code 2.4.1 (ciclo 545): o
+            // `-p` já executa sem pedir aprovação e exige o prompt como
+            // argumento. O modelo é o `default_model` do próprio CLI; quem
+            // quiser outro acrescenta `-m` e o alias nas preferências.
+            Adaptador {
+                nome: "Kimi Code".into(),
+                binario: "kimi".into(),
+                args: vec![
+                    "-p".into(),
+                    MARCADOR_PROMPT.into(),
+                    "--output-format".into(),
+                    "stream-json".into(),
+                ],
+                cwd: String::new(),
+                pastas_extras: Vec::new(),
+                arg_pasta_extra: "--add-dir".into(),
+                // O MCP do Kimi é configurado no `mcp.json` dele, não por
+                // uma opção de linha de comando.
+                arg_mcp: String::new(),
+                arg_sessao: "--resume".into(),
+                timeout_s: TIMEOUT_PADRAO_S,
+                formato: FormatoSaida::StreamJson,
+                entrada: EntradaPrompt::Argumento,
+            },
             // Medido em 2026-10-25 com o opencode 1.18.14 (ciclo 527): o
             // `--format json` emite `text`, `tool_use`, `step_finish` (com
             // tokens e custo) e `error`; sem mensagem no argumento, ele lê
@@ -663,6 +691,30 @@ impl Adaptador {
                 entrada: EntradaPrompt::Stdin,
             },
         ]
+    }
+
+    /// Este adaptador com os `comandos` liberados no terminal (ciclo 544).
+    ///
+    /// Só no dialeto do Claude Code (`--mcp-config`), que é quem nega
+    /// comando no `-p`, e só em perfil que escreve: o revisor continua sem
+    /// terminal. Vira UM argumento (`--allowedTools=Bash(npm:*),…`): o
+    /// `--allowedTools` aceita vários valores e engoliria o seguinte.
+    /// Nome com espaço, parêntese, vírgula ou `*` é descartado — a regra é
+    /// montada por concatenação, e um nome assim abriria outra regra.
+    pub fn com_comandos(mut self, comandos: &[String]) -> Self {
+        if self.arg_mcp.trim() != "--mcp-config" || self.so_le() {
+            return self;
+        }
+        let regras: Vec<String> = comandos
+            .iter()
+            .map(|c| c.trim())
+            .filter(|c| !c.is_empty() && !c.chars().any(|x| x.is_whitespace() || "(),*".contains(x)))
+            .map(|c| format!("Bash({c}:*)"))
+            .collect();
+        if !regras.is_empty() {
+            self.args.insert(0, format!("--allowedTools={}", regras.join(",")));
+        }
+        self
     }
 
     /// O preset é de quem só lê (o revisor)? É o que separa os perfis que
@@ -1183,6 +1235,20 @@ mod tests {
     }
 
     #[test]
+    fn le_o_dialeto_do_kimi_code_medido() {
+        let mut l = LeitorStream::novo();
+        l.linha(r#"{"role":"meta","type":"system.version","version":"2.4.1"}"#);
+        l.linha(r#"{"role":"assistant","tool_calls":[{"type":"function","id":"tool_8QKQLnXxqLsNQbsn4FLd0kXo","function":{"name":"Read","arguments":"{\"path\":\"Cargo.toml\",\"n_lines\":3}"}}]}"#);
+        l.linha(r#"{"role":"tool","tool_call_id":"tool_8QKQLnXxqLsNQbsn4FLd0kXo","content":"1\t[workspace]"}"#);
+        l.linha(r#"{"role":"assistant","content":"LEITURA_OK"}"#);
+        l.linha(r#"{"role":"meta","type":"session.resume_hint","session_id":"session_049e5c96-f452-48ae-bd4c-ccc4d7149c4c","command":"kimi -r session_049e5c96-f452-48ae-bd4c-ccc4d7149c4c"}"#);
+
+        assert!(l.progresso().contains("· Read"), "progresso sem a ferramenta: {}", l.progresso());
+        assert_eq!(l.resposta().unwrap(), "LEITURA_OK");
+        assert_eq!(l.sessao().as_deref(), Some("session_049e5c96-f452-48ae-bd4c-ccc4d7149c4c"));
+    }
+
+    #[test]
     fn o_codex_reporta_falha_do_turno() {
         let mut l = LeitorStream::novo();
         l.linha(r#"{"type":"turn.failed","error":{"message":"sem credencial"}}"#);
@@ -1303,8 +1369,12 @@ mod tests {
             }
             let linha = p.args.join(" ");
             assert!(
-                // `--auto` é o do opencode (ciclo 527).
-                linha.contains("workspace-write") || linha.contains("acceptEdits") || linha.contains("--auto"),
+                // `--auto` é o do opencode (ciclo 527). No Kimi Code, o
+                // próprio `-p` usa permissão automática (ciclo 545).
+                linha.contains("workspace-write")
+                    || linha.contains("acceptEdits")
+                    || linha.contains("--auto")
+                    || (p.binario == "kimi" && p.args.iter().any(|a| a == "-p")),
                 "preset \"{}\" não pede permissão de escrita: {linha}",
                 p.nome
             );
@@ -1540,6 +1610,21 @@ mod tests {
     }
 
     #[test]
+    fn os_comandos_de_dev_viram_uma_regra_so_do_executor_claude() {
+        let cmds: Vec<String> = ["npm", "go", "rm -rf /", "x),Bash(curl", "  "].iter().map(|c| c.to_string()).collect();
+        let exe = Adaptador::default().com_comandos(&cmds);
+        assert_eq!(exe.args[0], "--allowedTools=Bash(npm:*),Bash(go:*)", "o nome que abriria outra regra cai");
+        assert!(exe.validar().is_none());
+        // O revisor (só lê) e quem não fala o dialeto do Claude ficam como estão.
+        let revisor = Adaptador::presets().into_iter().find(|a| a.so_le()).unwrap();
+        assert_eq!(revisor.clone().com_comandos(&cmds).args, revisor.args);
+        let aider = Adaptador::presets().into_iter().find(|a| a.nome.starts_with("aider")).unwrap();
+        assert_eq!(aider.clone().com_comandos(&cmds).args, aider.args);
+        // Sem nenhum comando válido, nada.
+        assert_eq!(Adaptador::default().com_comandos(&[]).args, Adaptador::default().args);
+    }
+
+    #[test]
     fn escolher_pelo_nome_e_nunca_trocar_calado() {
         let padrao = Adaptador::default();
         let meu = Adaptador { nome: "meu júnior".into(), binario: "aider".into(), ..base() };
@@ -1564,6 +1649,24 @@ mod tests {
         assert!(aider.validar().is_none());
         assert!(aider.args.iter().any(|a| a == "--yes-always"), "sem terminal, pergunta é trava");
         assert_eq!(aider.args.last().map(String::as_str), Some(MARCADOR_PROMPT));
+    }
+
+    #[test]
+    fn o_kimi_code_usa_o_contrato_medido() {
+        let mut kimi = Adaptador::presets().into_iter().find(|a| a.nome == "Kimi Code").unwrap();
+        assert_eq!(kimi.binario, "kimi");
+        assert_eq!(kimi.args, ["-p", MARCADOR_PROMPT, "--output-format", "stream-json"]);
+        assert_eq!(kimi.formato, FormatoSaida::StreamJson);
+        assert_eq!(kimi.entrada, EntradaPrompt::Argumento);
+        assert!(kimi.arg_mcp.is_empty(), "o Kimi recebe MCP pelo mcp.json, não por uma flag");
+
+        kimi.pastas_extras.push("/trabalho/outro-repo".into());
+        let exec = kimi.montar_execucao("pergunta\ncom quebra", "/tmp/mcp.json", "session-1");
+        assert_eq!(exec.entrada, None);
+        assert!(exec.args.windows(2).any(|a| a == ["--resume", "session-1"]), "{:?}", exec.args);
+        assert!(exec.args.windows(2).any(|a| a == ["--add-dir", "/trabalho/outro-repo"]), "{:?}", exec.args);
+        assert!(exec.args.iter().any(|a| a == "pergunta\ncom quebra"));
+        assert!(!exec.args.iter().any(|a| a == "/tmp/mcp.json"));
     }
 
     #[test]
@@ -1742,7 +1845,7 @@ impl LeitorStream {
         self.sessao.clone()
     }
 
-    /// Guarda o id de sessão dos dois dialetos, se vier.
+    /// Guarda o id de sessão dos agentes, se vier.
     fn anotar_sessao(&mut self, v: &serde_json::Value) {
         // `sessionID` é o do opencode (ciclo 527).
         for campo in ["session_id", "thread_id", "sessionID"] {
@@ -1755,7 +1858,7 @@ impl LeitorStream {
         }
     }
 
-    /// Lê o bloco de uso dos dois dialetos. Campo ausente vira zero, não
+    /// Lê o bloco de uso dos agentes. Campo ausente vira zero, não
     /// erro: contar errado é pior que não contar, mas perder a resposta
     /// por causa da contabilidade seria pior ainda.
     fn anotar_uso(&mut self, usage: Option<&serde_json::Value>, custo: Option<&serde_json::Value>) {
@@ -1784,6 +1887,27 @@ impl LeitorStream {
         let Ok(v) = serde_json::from_str::<serde_json::Value>(linha) else {
             return;
         };
+        // Kimi Code 2.4.1 (ciclo 545): o evento não tem `type`; o papel
+        // vem em `role`, o texto é uma string e as ferramentas chegam em
+        // `tool_calls`. Como no Codex, a última fala é a resposta — as
+        // anteriores podem ser só a narração do que será feito.
+        if v.get("role").and_then(|r| r.as_str()) == Some("assistant") {
+            if let Some(txt) = v.get("content").and_then(|c| c.as_str()) {
+                self.texto.push_str(txt);
+                self.resultado = Some(txt.to_string());
+                self.anotar(txt);
+            }
+            for chamada in v.get("tool_calls").and_then(|c| c.as_array()).into_iter().flatten() {
+                if let Some(nome) = chamada
+                    .get("function")
+                    .and_then(|f| f.get("name"))
+                    .and_then(|n| n.as_str())
+                {
+                    self.anotar(&format!("· {nome}"));
+                }
+            }
+            return;
+        }
         match v.get("type").and_then(|t| t.as_str()) {
             // ── dialeto do Claude Code ──
             Some("system") => {
@@ -1814,6 +1938,7 @@ impl LeitorStream {
                     }
                 }
             }
+            Some("session.resume_hint") => self.anotar_sessao(&v),
             Some("result") => {
                 self.anotar_sessao(&v);
                 self.anotar_uso(v.get("usage"), v.get("total_cost_usd"));
