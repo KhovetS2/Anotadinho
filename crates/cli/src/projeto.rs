@@ -318,7 +318,7 @@ pub(crate) fn run_projeto(vault: &str, json: bool, action: ProjetoCommand) -> Re
             }
         }
         ProjetoCommand::Ver { slug } => {
-            let e = anotadinho_ipc::handle_estado_do_projeto(vault.to_string(), slug.clone())?;
+            let e = anotadinho_ipc::handle_estado_do_projeto_em(vault.to_string(), slug.clone(), Some(crate::agora_legivel()))?;
             if json {
                 return crate::print_json(&serde_json::json!({
                     "projeto": e.projeto, "config": e.config, "sprints": e.sprints,

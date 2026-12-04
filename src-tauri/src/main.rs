@@ -742,8 +742,14 @@ fn criar_projeto(vault_path: String, titulo: String, hoje: String) -> Result<ano
 }
 
 #[tauri::command]
-fn estado_do_projeto(vault_path: String, slug: String) -> Result<anotadinho_ipc::EstadoDoProjeto, String> {
-    anotadinho_ipc::handle_estado_do_projeto(vault_path, slug)
+fn estado_do_projeto(
+    vault_path: String,
+    slug: String,
+    // A hora da tela (ciclo 543): com ela, o freio do dia entra nos avisos
+    // do cabeçalho. Opcional: uma UI de antes não manda, e fica sem.
+    agora: Option<String>,
+) -> Result<anotadinho_ipc::EstadoDoProjeto, String> {
+    anotadinho_ipc::handle_estado_do_projeto_em(vault_path, slug, agora)
 }
 
 #[tauri::command]

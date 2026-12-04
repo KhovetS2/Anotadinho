@@ -3751,6 +3751,42 @@ fluxo.push({
   },
 });
 
+// ── ciclo 543: o cabeçalho diz que o freio do dia segura a fila ─────
+
+fluxo.push({
+  nome: "projeto: o cabeçalho diz quando o freio do dia segura a fila (543)",
+  async fn(bridge, ctx) {
+    const fs = await import("node:fs");
+    const slug = `uitest-freio-${Date.now()}`;
+    const p = await projetoNoVault(ctx, slug, [[1, "executar", "Pedida de madrugada"]]);
+    // Um silêncio que cobre a hora do teste (o relato: pedida às 00:13,
+    // dentro do 23h–7h padrão). O arquivo da pessoa volta inteiro.
+    const arq = `${ctx.vault}/.anotadinho/guardas.json`;
+    const antes = fs.existsSync(arq) ? fs.readFileSync(arq, "utf8") : null;
+    const cfgArq = `${ctx.vault}/.anotadinho/projetos.json`;
+    const cfgAntes = fs.existsSync(cfgArq) ? fs.readFileSync(cfgArq, "utf8") : null;
+    const cfg = cfgAntes ? JSON.parse(cfgAntes) : {};
+    // Pausada: o freio é o assunto, e a fila pausada não reservaria nada.
+    cfg[slug] = { pausado: true, concorrencia: 1 };
+    try {
+      fs.mkdirSync(`${ctx.vault}/.anotadinho`, { recursive: true });
+      fs.writeFileSync(cfgArq, JSON.stringify(cfg, null, 2));
+      fs.writeFileSync(arq, JSON.stringify({ teto_execucoes: 20, teto_custo_usd: 5, silencio_de: "00:00", silencio_ate: "23:59" }));
+      await recarregarEstavel(bridge);
+      await abrirPeloCaminho(bridge, `pages/projetos/${slug}/projeto`);
+      await esperar(bridge, "[...document.querySelectorAll('.projeto__aviso, .projeto__avisos li, .projeto__avisos *')].some(e => e.textContent.includes('freio do dia'))", "o aviso do freio no cabeçalho");
+      const texto = await bridge.js("[...document.querySelectorAll('.projeto__aviso, .projeto__avisos li, .projeto__avisos *')].map(e => e.textContent).find(t => t.includes('freio do dia'))");
+      ctx.assert(texto.includes("silêncio até 23:59") && texto.includes("Até onde ele pode ir sozinho"), `o aviso: ${texto}`);
+    } finally {
+      if (antes === null) fs.rmSync(arq, { force: true });
+      else fs.writeFileSync(arq, antes);
+      if (cfgAntes === null) fs.rmSync(cfgArq, { force: true });
+      else fs.writeFileSync(cfgArq, cfgAntes);
+      p.limpar();
+    }
+  },
+});
+
 // ── ciclo 526: os papéis e o laço de revisão na tela do projeto ─────
 
 fluxo.push({

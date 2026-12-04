@@ -1112,7 +1112,8 @@ fn carregar_especial(estado: &mut Estado, vault: &str, tipo: TipoEspecial) {
         TipoEspecial::Projeto => {
             let caminho = estado.paginas.get(estado.pagina).map(|p| p.path.clone()).unwrap_or_default();
             match anotadinho_core::projeto::projeto_do_caminho(&caminho) {
-                Some(slug) => anotadinho_ipc::handle_estado_do_projeto(vault.to_string(), slug.to_string()).map(|e| {
+                // Com a hora (ciclo 543): o freio do dia entra nos avisos.
+                Some(slug) => anotadinho_ipc::handle_estado_do_projeto_em(vault.to_string(), slug.to_string(), Some(agora_local())).map(|e| {
                     estado.configs_dos_projetos.insert(slug.to_string(), e.config.clone());
                     let mut p = especiais::ProjetoNaTela::novo(e.projeto, e.config, e.tarefas, e.avisos, e.sprints);
                     p.hoje = agora_local().split(' ').next().unwrap_or("").to_string();
