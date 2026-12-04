@@ -12463,6 +12463,18 @@ mod testes {
     }
 
     #[test]
+    fn a_barra_pede_sincronizar_e_parear() {
+        let mut e = Estado::novo(paginas(), analisar("# a\n"));
+        modais::executar(&mut e, "sync-agora");
+        assert_eq!(e.pedidos, [Pedido::Sincronizar]);
+        e.pedidos.clear();
+        modais::executar(&mut e, "sync-parear");
+        digitar(&mut e, "192.168.0.12 7KQ2M-X9PRT");
+        tecla(&mut e, "Enter");
+        assert_eq!(e.pedidos, [Pedido::ParearSincronia("192.168.0.12 7KQ2M-X9PRT".into())]);
+    }
+
+    #[test]
     fn v_troca_o_numero_da_tarefa() {
         let c = "pages/projetos/saas/tarefas/001-t.md".to_string();
         let mut e = projeto_rico();

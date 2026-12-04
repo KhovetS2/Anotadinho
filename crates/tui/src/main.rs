@@ -7,6 +7,8 @@ use anotadinho_ipc::{
     handle_create_page_typed, handle_delete_page, handle_list_pages, handle_open_today_journal, handle_read_page_versioned,
     handle_criar_pagina_nova, handle_scan_vault, handle_write_page, handle_write_page_checked,
 };
+mod sincronia;
+
 use anotadinho_tui::app::especiais::{self, TipoEspecial};
 use anotadinho_tui::app::{Pedido, Preferencias};
 use anotadinho_tui::app::{self, Estado};
@@ -1635,6 +1637,20 @@ fn atender(estado: &mut Estado, vault: &str, trabalhos: &mut Trabalhos, fila: &m
                     anotadinho_ipc::handle_git_status(vault.to_string())
                         .map(|l| l.into_iter().map(|f| (f.status, f.path)).collect()),
                 ),
+                Pedido::Sincronizar => match sincronia::agora(vault, &agora_local()) {
+                    Ok(resumo) => {
+                        recarregar(estado);
+                        if let Some(p) = estado.paginas.get(estado.pagina).map(|p| p.path.clone()) {
+                            abrir(estado, vault, &p);
+                        }
+                        estado.aviso = Some(resumo);
+                    }
+                    Err(e) => estado.aviso = Some(e),
+                },
+                Pedido::ConvidarPraSincronia => estado.aviso = Some(sincronia::convidar(vault).unwrap_or_else(|e| e)),
+                Pedido::AlternarSincronia => estado.aviso = Some(sincronia::alternar(vault).unwrap_or_else(|e| e)),
+                Pedido::ParesDaSincronia => app::modais::mostrar_pares_da_sincronia(estado, sincronia::pares(vault)),
+                Pedido::ParearSincronia(texto) => estado.aviso = Some(sincronia::parear(vault, &texto).unwrap_or_else(|e| e)),
                 Pedido::GitPull => match anotadinho_ipc::handle_git_pull(vault.to_string()) {
                     Ok(_) => {
                         recarregar(estado);
@@ -2416,6 +2432,8 @@ fn laco<B: ratatui::backend::Backend>(
     // janela; a consulta periódica fica de rede de segurança (e pro que
     // não é .md: propostas e git).
     let watcher = anotadinho_vault::VaultWatcher::start(std::path::PathBuf::from(vault)).ok();
+    // Volta a atender se a sincronização estava ligada (ciclo 542).
+    sincronia::acordar(vault);
     let mut gatilhos = Gatilhos::novo(vault);
     let mut projetos = Projetos::default();
     loop {

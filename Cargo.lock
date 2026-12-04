@@ -131,6 +131,7 @@ version = "0.1.0"
 dependencies = [
  "anotadinho-core",
  "anotadinho-ipc",
+ "anotadinho-sync",
  "anotadinho-vault",
  "chrono",
  "clap",

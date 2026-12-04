@@ -49,6 +49,12 @@ pub enum Pedido {
     AlternarItemDaTarefa { caminho: String, indice: usize },
     TagsDaTarefa { caminho: String, tags: Vec<String> },
     PrazoDaTarefa { caminho: String, prazo: Option<String> },
+    /// Sincronização na rede local (ciclo 542).
+    Sincronizar,
+    ConvidarPraSincronia,
+    AlternarSincronia,
+    ParesDaSincronia,
+    ParearSincronia(String),
     RenumerarTarefa { caminho: String, numero: Option<u32> },
     /// A prioridade e as dependências (ciclo 514), os handlers do 513.
     PrioridadeDaTarefa { caminho: String, prioridade: Option<String> },
@@ -625,6 +631,8 @@ pub enum AcaoDaEntrada {
     TagsDaTarefa(String),
     /// O prazo da tarefa. Vazio tira.
     PrazoDaTarefa(String),
+    /// "endereço código" pra parear (ciclo 542).
+    ParearSincronia,
     /// O número novo de uma tarefa (ciclo 538).
     NumeroDaTarefa(String),
     /// Um comentário na tarefa.
@@ -781,6 +789,12 @@ const COMANDOS: &[(&str, &str)] = &[
     ("Exportar pasta…", "exportar-pasta"),
     ("Exportar vault inteiro", "exportar-vault"),
     ("Inserir bloco ou embed…", "inserir"),
+    // Rede local (ciclo 542), com o mesmo prefixo pra a busca juntar.
+    ("Sincronizar: agora com as máquinas pareadas", "sync-agora"),
+    ("Sincronizar: gerar código de pareamento", "sync-convidar"),
+    ("Sincronizar: parear com outra máquina…", "sync-parear"),
+    ("Sincronizar: atender na rede (liga/desliga)", "sync-atender"),
+    ("Sincronizar: ver pares", "sync-pares"),
     ("Git: status e sincronizar…", "git"),
     ("Git: pull", "git-pull"),
     ("Git: commit + push…", "git-commit"),
@@ -1025,6 +1039,17 @@ pub(super) fn executar(e: &mut Estado, chave: &str) {
         "aba-anterior" => super::comando_de_aba(e, "Alt+h"),
         "aba-fechar" => super::comando_de_aba(e, "Alt+q"),
         "git" => e.pedidos.push(Pedido::StatusDoGit),
+        "sync-agora" => e.pedidos.push(Pedido::Sincronizar),
+        "sync-convidar" => e.pedidos.push(Pedido::ConvidarPraSincronia),
+        "sync-atender" => e.pedidos.push(Pedido::AlternarSincronia),
+        "sync-pares" => e.pedidos.push(Pedido::ParesDaSincronia),
+        "sync-parear" => {
+            e.modal = Some(Modal::Entrada {
+                titulo: "Endereço e código da outra máquina (ex.: 192.168.0.12 7KQ2M-X9PRT)".into(),
+                campo: Campo::default(),
+                acao: AcaoDaEntrada::ParearSincronia,
+            })
+        }
         "salvar" => e.salvar_agora = true,
         // O "+" com a casinha da sidebar da janela (ciclo 384).
         "nova-landing" => {
@@ -1582,6 +1607,7 @@ pub fn tecla(e: &mut Estado, tecla: &str) {
                         AcaoDaEntrada::NovaPasta(dentro) => Pedido::CriarPasta(format!("{dentro}/{t}")),
                         AcaoDaEntrada::PaginaDeTemplate { template, pasta } => Pedido::CriarDeTemplate { template, titulo: t, pasta },
                         AcaoDaEntrada::Commit => Pedido::GitCommit(t),
+                        AcaoDaEntrada::ParearSincronia => Pedido::ParearSincronia(t),
                         AcaoDaEntrada::Imagem | AcaoDaEntrada::Mermaid | AcaoDaEntrada::Link
                         | AcaoDaEntrada::CorLivre
                         | AcaoDaEntrada::PastaDoAgente(_)
@@ -2537,6 +2563,16 @@ pub fn resultados_na_paleta(e: &mut Estado, termo: &str, hits: &[anotadinho_core
 
 /// O registro de decisões chegou (ciclo 404): a sequência, do mais novo
 /// pro mais velho, com o que foi decidido e por quê.
+/// As máquinas pareadas (ciclo 542).
+pub fn mostrar_pares_da_sincronia(e: &mut Estado, pares: Vec<(String, String)>) {
+    if pares.is_empty() {
+        e.aviso = Some("nenhuma máquina pareada: Sincronizar: gerar código, numa; parear, na outra".into());
+        return;
+    }
+    let itens = pares.into_iter().map(|(nome, detalhe)| Item::novo("⇄", nome.clone(), nome).com_detalhe(detalhe)).collect();
+    e.modal = Some(Modal::Escolha { titulo: "Máquinas pareadas".into(), lista: Lista::filtravel(itens), acao: AcaoDaEscolha::Mostrar });
+}
+
 pub fn mostrar_decisoes(e: &mut Estado, decisoes: &[anotadinho_core::decisao::Decisao]) {
     if decisoes.is_empty() {
         e.aviso = Some("nenhuma decisão registrada ainda".into());
