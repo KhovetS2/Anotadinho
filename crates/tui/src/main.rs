@@ -8,6 +8,7 @@ use anotadinho_ipc::{
     handle_criar_pagina_nova, handle_scan_vault, handle_write_page, handle_write_page_checked,
 };
 mod sincronia;
+mod voz;
 
 use anotadinho_tui::app::especiais::{self, TipoEspecial};
 use anotadinho_tui::app::{Pedido, Preferencias};
@@ -1642,6 +1643,15 @@ fn atender(estado: &mut Estado, vault: &str, trabalhos: &mut Trabalhos, fila: &m
                 ),
                 // Começa em fundo; o resumo chega por `colher_sincronia`.
                 Pedido::Sincronizar => estado.aviso = Some(sincronia::agora(vault, &agora_local()).unwrap_or_else(|e| e)),
+                // A conversa aberta recebe o ditado; senão, o editor. O
+                // destino é decidido ao COMEÇAR: é onde a pessoa estava
+                // quando abriu a boca.
+                Pedido::Ditar => {
+                    let destino = if estado.conversa.is_some() { anotadinho_voz::Destino::Conversa } else { anotadinho_voz::Destino::Editor };
+                    estado.aviso = Some(voz::alternar(destino).unwrap_or_else(|e| e));
+                }
+                Pedido::EstadoDaVoz => estado.aviso = Some(voz::estado()),
+                Pedido::BaixarModeloDeVoz => estado.aviso = Some(voz::baixar().unwrap_or_else(|e| e)),
                 Pedido::AlternarSincroniaAutomatica => estado.aviso = Some(sincronia::alternar_automatico(vault).unwrap_or_else(|e| e)),
                 Pedido::ConvidarPraSincronia => estado.aviso = Some(sincronia::convidar(vault).unwrap_or_else(|e| e)),
                 Pedido::AlternarSincronia => estado.aviso = Some(sincronia::alternar(vault).unwrap_or_else(|e| e)),
@@ -2428,6 +2438,29 @@ fn colher_sincronia(estado: &mut Estado, vault: &str) {
     estado.aviso = Some(aviso);
 }
 
+/// O ditado (ciclo 550): enquanto grava, o aviso mostra segundos e volume;
+/// quando a transcrição chega, o texto entra onde a pessoa estava.
+fn colher_voz(estado: &mut Estado) {
+    if let Some(s) = voz::situacao().or_else(voz::progresso_do_download) {
+        estado.aviso = Some(s);
+    }
+    let Some(pronto) = voz::colher() else { return };
+    estado.aviso = Some(match pronto {
+        voz::Pronto::Aviso(a) => a,
+        voz::Pronto::Texto { texto, destino } => {
+            let na_conversa = destino == anotadinho_voz::Destino::Conversa && app::conversa::acrescentar_no_campo(estado, &texto);
+            if na_conversa {
+                format!("ditado no campo da conversa: {texto}")
+            } else {
+                match app::inserir_ditado(estado, &texto) {
+                    Ok(()) => format!("ditado: {texto}"),
+                    Err(e) => format!("{e} — o que ouvi: {texto}"),
+                }
+            }
+        }
+    });
+}
+
 fn laco<B: ratatui::backend::Backend>(
     term: &mut Terminal<B>,
     estado: &mut Estado,
@@ -2483,6 +2516,7 @@ fn laco<B: ratatui::backend::Backend>(
                 estado.aviso = Some("sincronizando com as máquinas na rede…".into());
             }
             colher_sincronia(estado, vault);
+            colher_voz(estado);
             acompanhar(estado, vault, trabalhos, fila);
             colher_fechadas(estado, vault);
             atender(estado, vault, trabalhos, fila);

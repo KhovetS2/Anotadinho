@@ -156,6 +156,7 @@ dependencies = [
  "anotadinho-ipc",
  "anotadinho-sync",
  "anotadinho-vault",
+ "anotadinho-voz",
  "chrono",
  "clap",
  "crossterm",

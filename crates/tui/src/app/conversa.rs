@@ -421,6 +421,20 @@ pub fn escrever_no_campo(e: &mut Estado, texto: &str) {
     }
 }
 
+/// Acrescenta `texto` ao que já está no campo da conversa aberta (o
+/// ditado, ciclo 550): falar não pode apagar o que a pessoa já digitou.
+/// `false` sem conversa aberta.
+pub fn acrescentar_no_campo(e: &mut Estado, texto: &str) -> bool {
+    let Some(c) = e.conversa.as_mut() else { return false };
+    let atual = c.rascunho.texto.trim_end();
+    let junto = if atual.is_empty() { texto.trim().to_string() } else { format!("{atual} {}", texto.trim()) };
+    c.rascunho = Campo::com(junto);
+    selecionar(c, c.mensagens.len());
+    c.prompt = None;
+    e.foco = Foco::Conteudo;
+    true
+}
+
 /// Os comandos da barra que só existem numa conversa.
 pub fn comandos(e: &Estado) -> Vec<Item> {
     let Some(c) = &e.conversa else { return Vec::new() };
