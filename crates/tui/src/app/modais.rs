@@ -56,6 +56,10 @@ pub enum Pedido {
     AlternarSincroniaAutomatica,
     ParesDaSincronia,
     ParearSincronia(String),
+    /// Voz (ciclo 550): começa ou para o ditado.
+    Ditar,
+    EstadoDaVoz,
+    BaixarModeloDeVoz,
     RenumerarTarefa { caminho: String, numero: Option<u32> },
     /// A prioridade e as dependências (ciclo 514), os handlers do 513.
     PrioridadeDaTarefa { caminho: String, prioridade: Option<String> },
@@ -797,6 +801,10 @@ const COMANDOS: &[(&str, &str)] = &[
     ("Sincronizar: atender na rede (liga/desliga)", "sync-atender"),
     ("Sincronizar: automático com quem estiver na rede (liga/desliga)", "sync-automatico"),
     ("Sincronizar: ver pares", "sync-pares"),
+    // Voz (ciclo 550).
+    ("Voz: ditar (começa/para)", "voz-ditar"),
+    ("Voz: estado", "voz-estado"),
+    ("Voz: baixar o modelo", "voz-baixar"),
     ("Git: status e sincronizar…", "git"),
     ("Git: pull", "git-pull"),
     ("Git: commit + push…", "git-commit"),
@@ -1046,6 +1054,9 @@ pub(super) fn executar(e: &mut Estado, chave: &str) {
         "sync-atender" => e.pedidos.push(Pedido::AlternarSincronia),
         "sync-automatico" => e.pedidos.push(Pedido::AlternarSincroniaAutomatica),
         "sync-pares" => e.pedidos.push(Pedido::ParesDaSincronia),
+        "voz-ditar" => e.pedidos.push(Pedido::Ditar),
+        "voz-estado" => e.pedidos.push(Pedido::EstadoDaVoz),
+        "voz-baixar" => e.pedidos.push(Pedido::BaixarModeloDeVoz),
         "sync-parear" => {
             e.modal = Some(Modal::Entrada {
                 titulo: "Endereço e código da outra máquina (ex.: 192.168.0.12 7KQ2M-X9PRT)".into(),

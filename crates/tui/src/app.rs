@@ -1624,6 +1624,39 @@ pub fn colar(e: &mut Estado, texto: &str) {
     e.aviso = Some("colar: entre num campo de texto antes (i, o, ou um formulário)".into());
 }
 
+/// O texto que veio do ditado (ciclo 550), pelo caminho de edição de
+/// sempre: com um bloco em edição, entra no cursor como uma colagem; fora
+/// dele, vira um bloco novo depois do bloco do cursor — o `p` com o texto
+/// no registro. O registro da pessoa volta ao que era: ditar não pode
+/// perder o que ela copiou.
+pub fn inserir_ditado(e: &mut Estado, texto: &str) -> Result<(), String> {
+    let texto = texto.trim();
+    if texto.is_empty() {
+        return Ok(());
+    }
+    if e.pergunta.is_some() {
+        colar(e, texto);
+        return Ok(());
+    }
+    if e.paginas.get(e.pagina).is_none() || e.especial.is_some() {
+        return Err("abra uma página (ou a conversa) pra receber o ditado".into());
+    }
+    // O bloco de cima do cursor: dentro de um embed, `p` colaria no embed.
+    let cursor = e.cursor.clone();
+    if let Some(&topo) = cursor.first() {
+        e.cursor = vec![topo];
+    }
+    let guardado = e.registro.replace(Registro::Bloco(texto.to_string()));
+    let feito = edicao::editar_item(e, anotadinho_core::vim::Edicao::Colar { antes: false });
+    e.registro = guardado;
+    if feito {
+        Ok(())
+    } else {
+        e.cursor = cursor;
+        Err("não consegui inserir o ditado aqui".into())
+    }
+}
+
 pub fn rolar(e: &mut Estado, desce: bool, coluna: u16) {
     // Onde se digita, a roda não faz nada: andar o cursor no meio de uma
     // edição levaria o texto pro bloco errado.
@@ -5417,6 +5450,23 @@ mod testes {
 
     fn estado() -> Estado {
         Estado::novo(paginas(), analisar(PAGINA))
+    }
+
+    /// O ditado (ciclo 550) entra como bloco novo depois do cursor e não
+    /// apaga o que a pessoa tinha copiado.
+    #[test]
+    fn ditado_vira_bloco_e_devolve_o_registro() {
+        let texto = "---\ntitle: A\n---\num\n\ndois\n";
+        let mut e = Estado::novo(paginas(), analisar(texto)).com_texto(texto, None);
+        e.foco = Foco::Conteudo;
+        e.registro = Some(Registro::Bloco("copiado antes".into()));
+        inserir_ditado(&mut e, " Criar uma tarefa ").unwrap();
+        let t = e.texto_da_pagina.clone().unwrap();
+        assert!(t.contains("um\n\nCriar uma tarefa\n") && t.contains("dois"), "{t}");
+        assert!(matches!(&e.registro, Some(Registro::Bloco(b)) if b == "copiado antes"));
+        // Sem página editável, diz em vez de sumir com o texto.
+        let mut sem = Estado::novo(Vec::new(), analisar(""));
+        assert!(inserir_ditado(&mut sem, "x").is_err());
     }
 
     #[test]
