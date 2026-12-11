@@ -33,7 +33,7 @@ pub struct Ditado {
 pub fn o_que_falta(config: &Config, pasta_de_dados: &Path, whisper: Option<&str>) -> Option<String> {
     if whisper.is_none() {
         return Some(
-            "falta o whisper-cli: no Fedora, `sudo dnf install whisper-cpp`; no Windows, baixe o whisper-bin-x64.zip das releases do whisper.cpp e ponha o whisper-cli.exe ao lado do Anotadinho (ou indique o caminho nas configurações de voz)"
+            "falta o whisper-cli: no Linux, compile o whisper.cpp (`cmake -B build && cmake --build build -j`) e indique o build/bin/whisper-cli nas configurações de voz — o pacote whisper-cpp do Fedora só traz a biblioteca, sem o programa; no Windows, baixe o whisper-bin-x64.zip das releases do whisper.cpp e ponha o whisper-cli.exe ao lado do Anotadinho (ou indique o caminho nas configurações de voz)"
                 .into(),
         );
     }

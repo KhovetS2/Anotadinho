@@ -4,8 +4,9 @@
 //! Programa externo, e não biblioteca linkada, pelo mesmo motivo dos
 //! agentes: o whisper.cpp é C++ com CMake, e compilá-lo dentro do build
 //! cruzado pro Windows (mingw, sem MSVC) não tem receita. O binário oficial
-//! do Windows já vem pronto, o Fedora empacota o `whisper-cpp`, e o
-//! instalador do app não cresce pra quem não usa voz.
+//! do Windows já vem pronto, e o instalador do app não cresce pra quem
+//! não usa voz. No Linux é preciso compilar: o pacote `whisper-cpp` do
+//! Fedora 45 só traz a `libwhisper`, sem o programa (ciclo 551).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
